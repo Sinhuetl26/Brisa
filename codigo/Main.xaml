@@ -17,6 +17,8 @@
     <Geometry x:Key="Music">M9,17.5 V5 L21,3 V15.5 M9,17.5 A3.5,3 0 1 1 2,17.5 A3.5,3 0 1 1 9,17.5 M21,15.5 A3.5,3 0 1 1 14,15.5 A3.5,3 0 1 1 21,15.5</Geometry>
     <Geometry x:Key="Cross">M5,5 L19,19 M5,19 L19,5</Geometry>
     <Geometry x:Key="Retry">M3,11 A9,9 0 1 1 5,18 M3,5 V11 H9</Geometry>
+    <Geometry x:Key="Gear">M9.8,2 H14.2 L14.9,5.1 17,6.3 20,5.4 22,8.9 19.7,11.1 V12.9 L22,15.1 20,18.6 17,17.7 14.9,18.9 14.2,22 H9.8 L9.1,18.9 7,17.7 4,18.6 2,15.1 4.3,12.9 V11.1 L2,8.9 4,5.4 7,6.3 9.1,5.1 Z M15.1,12 A3.1,3.1 0 1 1 8.9,12 A3.1,3.1 0 1 1 15.1,12 Z</Geometry>
+    <Geometry x:Key="Trash">M3,6 H21 M9,6 V3 H15 V6 M6,6 L7,21 H17 L18,6 M10,10 V17 M14,10 V17</Geometry>
     <Style x:Key="Glyph" TargetType="Path">
       <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
       <Setter Property="StrokeThickness" Value="1.8"/>
@@ -157,27 +159,98 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="LinkCardHeader" TargetType="ToggleButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="AutomationProperties.HelpText" Value="Abrir o cerrar los detalles del enlace"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="CardHit" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="9">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                <Border Grid.Column="1" Width="30" Height="30" CornerRadius="9" Background="#EFF3F5"
+                        VerticalAlignment="Center" HorizontalAlignment="Right">
+                  <Path x:Name="CardChevron" Stroke="#526A74" StrokeThickness="1.7" StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,1 L5,5 9,1"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CardHit" Property="Background" Value="#F7FAFA"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="CardHit" Property="BorderBrush" Value="#169588"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="CardChevron" Property="Data" Value="M1,5 L5,1 9,5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="LinkCard" TargetType="Expander">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Expander">
+            <StackPanel>
+              <ToggleButton x:Name="HeaderSite" Style="{StaticResource LinkCardHeader}" Margin="0,0,43,0"
+                            Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                            AutomationProperties.Name="{Binding Header}"
+                            IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+              <ContentPresenter x:Name="ExpandSite" ContentSource="Content" Visibility="Collapsed"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsExpanded" Value="True"><Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
 <DataTemplate x:Key="TrackTemplate">
               <Border Background="#F7FAFA" Margin="0,0,0,5" BorderThickness="1" BorderBrush="#DFE8EB" CornerRadius="10" Padding="9,7">
                 <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                  <Border x:Name="MediaTile" Background="#E5F5F1" Width="39" Height="39" CornerRadius="9" Margin="0,0,13,0">
-                    <Viewbox Width="20" Height="20"><Path x:Name="MediaIcon" Style="{StaticResource Glyph}" Stroke="#068276" Data="{StaticResource Play}"/></Viewbox>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <CheckBox x:Name="PickTrack" IsChecked="{Binding Selected, Mode=TwoWay}" Visibility="Collapsed" VerticalAlignment="Center" Margin="7,0,12,0" AutomationProperties.Name="Seleccionar pista"/>
+                  <Border Grid.Column="1" x:Name="MediaTile" Background="#E5F5F1" Width="66" Height="38" CornerRadius="7" Margin="0,0,12,0">
+                    <Grid>
+                      <Viewbox Width="20" Height="20"><Path x:Name="MediaIcon" Style="{StaticResource Glyph}" Stroke="#068276" Data="{StaticResource Play}"/></Viewbox>
+                      <Border CornerRadius="7">
+                        <Border.Background><ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/></Border.Background>
+                      </Border>
+                    </Grid>
                   </Border>
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center" ToolTip="{Binding Detail}" ToolTipService.ShowDuration="30000">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Ink}"/>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center" ToolTip="{Binding Detail}" ToolTipService.ShowDuration="30000">
+                    <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Ink}"/>
                     <DockPanel Margin="0,3,0,0">
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Percent}" Foreground="{StaticResource Teal}" FontSize="12" FontWeight="SemiBold"/>
                       <TextBlock x:Name="Info" Text="{Binding Info}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
                     </DockPanel>
                     <ProgressBar x:Name="Meter" Height="4" Margin="0,7,0,1" Value="{Binding Progress,Mode=OneWay}" Maximum="100" Visibility="Collapsed" Foreground="#12A293" Background="#EAF0F2" BorderThickness="0"/>
                   </StackPanel>
-                  <Button Grid.Column="2" x:Name="Action" Height="34" Width="34" Margin="14,0,0,0" Foreground="#526A74" Padding="0" ToolTip="Cancelar" AutomationProperties.Name="Cancelar">
+                  <Button Grid.Column="3" x:Name="Action" Height="34" Width="34" Margin="14,0,0,0" Foreground="#526A74" Padding="0" ToolTip="Cancelar" AutomationProperties.Name="Cancelar">
                     <Viewbox Width="18" Height="18"><Path x:Name="ActionIcon" Style="{StaticResource Glyph}" Data="{StaticResource Cross}"/></Viewbox>
+                  </Button>
+                  <Button Grid.Column="4" x:Name="RemoveTrack" Height="34" Width="34" Margin="2,0,0,0" Foreground="#526A74" Padding="0"
+                          ToolTip="Quitar pista de la cola" AutomationProperties.Name="Quitar pista de la cola">
+                    <Viewbox Width="17" Height="17"><Path Style="{StaticResource Glyph}" Data="{StaticResource Trash}"/></Viewbox>
                   </Button>
                 </Grid>
               </Border>
               <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Preview">
+                  <Setter TargetName="PickTrack" Property="Visibility" Value="Visible"/>
+
+                  <Setter TargetName="Action" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Skipped">
+                  <Setter TargetName="ActionIcon" Property="Data" Value="{StaticResource Folder}"/>
+                  <Setter TargetName="Action" Property="ToolTip" Value="Mostrar en la carpeta"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Failure}" Value="Unavailable">
+                  <Setter TargetName="Action" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Audio}" Value="True">
                   <Setter TargetName="MediaTile" Property="Background" Value="#F0EDFC"/>
                   <Setter TargetName="MediaIcon" Property="Stroke" Value="#7155BA"/>
@@ -220,7 +293,10 @@
         </StackPanel>
       </StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,6,6,0" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-        <Button x:Name="Settings" Content="⚙" Width="40" Height="31" FontSize="18" ToolTip="Configuración" AutomationProperties.Name="Configuración"/><Button x:Name="Minimize" Style="{StaticResource WindowButton}" Content="&#xE921;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar"/>
+        <Button x:Name="Settings" Width="40" Height="31" Padding="0" Foreground="#285556" ToolTip="Configuración" AutomationProperties.Name="Configuración">
+          <Viewbox Width="18" Height="18"><Path Style="{StaticResource Glyph}" Data="{StaticResource Gear}"/></Viewbox>
+        </Button>
+        <Button x:Name="Minimize" Style="{StaticResource WindowButton}" Content="&#xE921;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar"/>
         <Button x:Name="Maximize" Style="{StaticResource WindowButton}" Content="&#xE922;" ToolTip="Maximizar" AutomationProperties.Name="Maximizar"/>
         <Button x:Name="Exit" Style="{StaticResource WindowButton}" Content="&#xE8BB;" ToolTip="Cerrar" AutomationProperties.Name="Cerrar"/>
       </StackPanel>
@@ -282,7 +358,7 @@
           <ComboBox x:Name="Quality" AutomationProperties.Name="Calidad"/>
         </StackPanel>
         <StackPanel Grid.Column="4">
-          <TextBlock Style="{StaticResource Label}" Text="Procesamiento" Margin="0,0,0,8"/>
+          <TextBlock Style="{StaticResource Label}" Text="En paralelo" Margin="0,0,0,8"/>
           <ComboBox x:Name="Parallel" AutomationProperties.Name="Descargas simultáneas" ToolTip="Máximo de descargas activas entre todos los enlaces. Equilibrado: 10; máximo: 25."/>
         </StackPanel>
       </Grid>
@@ -295,10 +371,10 @@
             <TextBlock x:Name="Destination" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="#364E5A"/>
           </DockPanel>
         </Border>
-        <Button Grid.Column="2" x:Name="Download" IsDefault="True" Height="50" FontSize="15" ToolTip="Descargar todos los enlaces (Ctrl+Intro)">
+        <Button Grid.Column="2" x:Name="Download" IsDefault="True" Height="50" FontSize="15" ToolTip="Revisar los enlaces antes de descargar (Ctrl+Intro)" AutomationProperties.Name="Vista previa">
           <StackPanel Orientation="Horizontal">
-            <Viewbox Width="20" Height="20" Margin="0,0,9,0"><Path Style="{StaticResource Glyph}" Stroke="White" StrokeThickness="2.1" Data="M12,2 V15 M6.5,10 L12,15.5 17.5,10 M3,16 V19 Q3,21 5,21 H19 Q21,21 21,19 V16"/></Viewbox>
-            <TextBlock x:Name="ActionText" Text="Descargar" Foreground="White" VerticalAlignment="Center"/>
+            <Viewbox Width="20" Height="20" Margin="0,0,9,0"><Path Style="{StaticResource Glyph}" Stroke="White" StrokeThickness="2.1" Data="M3,5 H21 V19 H3 Z M9,9 H17 M9,15 H17 M6,9 H6.5 M6,15 H6.5"/></Viewbox>
+            <TextBlock x:Name="ActionText" Text="Vista previa" Foreground="White" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
       </Grid>
@@ -306,9 +382,11 @@
     <Border Grid.Row="2" Background="#F5F8F9" BorderBrush="#E2EAED" BorderThickness="0,1,0,0" Padding="26,13,26,13">
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <DockPanel Margin="0,0,-9,9">
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-            <Button x:Name="CancelAll" Content="Cancelar todo" Foreground="#AE4D30" Visibility="Collapsed" ToolTip="Detener las descargas activas y en espera"/>
+        <Grid Margin="0,0,-9,9">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" MaxWidth="415">
+            <Button x:Name="StartPreviewSelection" Content="Descargar selección" Background="#E6F6F2" Visibility="Collapsed"/>
+            <Button x:Name="ResumeQueue" Content="Retomar cola" Background="#E6F6F2" Visibility="Collapsed"/><Button x:Name="CancelAll" Content="Cancelar todo" Foreground="#AE4D30" Visibility="Collapsed" ToolTip="Detener las descargas activas y en espera"/>
             <Button x:Name="ClearDone" Content="Quitar terminadas" Visibility="Collapsed" Foreground="{StaticResource Muted}" ToolTip="Quitar las filas terminadas sin borrar archivos"/>
             <Button x:Name="OpenFolder" ToolTip="Abrir la carpeta de destino">
               <StackPanel Orientation="Horizontal">
@@ -316,15 +394,15 @@
                 <TextBlock Text="Abrir carpeta" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          </WrapPanel>
+          <DockPanel Grid.Column="0" VerticalAlignment="Top" Margin="0,5,9,0">
             <TextBlock Style="{StaticResource Label}" Text="Cola" FontSize="17"/>
             <Border Background="#DFE9EB" Margin="9,0,0,0" CornerRadius="10" Padding="8,2">
               <TextBlock x:Name="Count" Text="0" FontWeight="SemiBold" Foreground="#45616B" FontSize="12"/>
             </Border>
-            <TextBlock x:Name="Summary" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
-          </StackPanel>
-        </DockPanel>
+            <TextBlock x:Name="Summary" TextTrimming="CharacterEllipsis" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
+          </DockPanel>
+        </Grid>
 
         <StackPanel Grid.Row="1" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,8">
           <Border x:Name="EmptyIcon" Background="#E0F1EF" CornerRadius="28" Width="56" Height="56">
@@ -332,7 +410,6 @@
               Data="M5,7 L2,14 V19 Q2,21 4,21 H20 Q22,21 22,19 V14 L19,7 M2,14 H7 L9,17 H15 L17,14 H22 M12,2 V12 M8,8 L12,12 16,8"/></Viewbox>
           </Border>
           <TextBlock Text="Aún no hay descargas" Foreground="#294751" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center" Margin="0,12,0,4"/>
-          <TextBlock Text="Cada enlace tendrá su tarjeta. Ábrela para ver sus pistas." Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
         </StackPanel>
         <ListBox Grid.Row="1" x:Name="QueueList" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -350,36 +427,59 @@
           </ListBox.ItemContainerStyle>
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <Border Background="White" BorderBrush="#DCE8EA" BorderThickness="1" CornerRadius="11" Margin="0,0,10,10" Padding="13,11" VerticalAlignment="Top">
-                <StackPanel>
-                  <Expander x:Name="CardExpander" IsExpanded="{Binding Expanded, Mode=TwoWay}" HorizontalContentAlignment="Stretch" Foreground="#1B4648">
-                    <Expander.Header>
-                      <StackPanel Margin="4,0,2,0" ToolTip="{Binding Source}">
-                        <TextBlock Text="{Binding Kind}" FontSize="10" FontWeight="SemiBold" Foreground="#337874"/>
-                        <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" MaxWidth="380"/>
-                        <TextBlock Text="{Binding Summary}" Foreground="#49646F" FontSize="12" TextWrapping="Wrap" MaxWidth="380" Margin="0,2,0,0"/>
+              <Border Background="White" BorderBrush="#DCE8EA" BorderThickness="1" CornerRadius="15"
+                      Margin="0,0,10,10" Padding="3" VerticalAlignment="Top">
+                <Grid>
+                <Expander x:Name="CardExpander" Style="{StaticResource LinkCard}" IsExpanded="{Binding Expanded, Mode=TwoWay}" AutomationProperties.Name="{Binding Header}">
+                  <Expander.Header>
+                    <Grid Margin="0,0,8,0" ToolTip="{Binding Tooltip}">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                      <Border x:Name="CardCover" Width="112" Height="63" CornerRadius="10" Background="#E5F5F1">
+                        <Grid>
+                          <Viewbox Width="23" Height="23"><Path x:Name="CardCoverGlyph" Style="{StaticResource Glyph}" Stroke="#068276" Data="{StaticResource Play}"/></Viewbox>
+                          <Border CornerRadius="10">
+                            <Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill"/></Border.Background>
+                          </Border>
+                        </Grid>
+                      </Border>
+                      <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Kind}" FontSize="10" FontWeight="SemiBold" Foreground="#337874" Margin="0,0,0,2"/>
+                        <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Ink}"/>
+                        <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
                       </StackPanel>
-                    </Expander.Header>
-                    <ListBox x:Name="TrackList" ItemsSource="{Binding Tracks}" ItemTemplate="{StaticResource TrackTemplate}"
-                             Background="Transparent" BorderThickness="0" Padding="0" Margin="0,10,0,0" MaxHeight="265"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                             AutomationProperties.Name="Pistas del enlace">
-                      <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                          <Setter Property="Focusable" Value="False"/>
-                          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter HorizontalAlignment="Stretch"/></ControlTemplate></Setter.Value></Setter>
-                        </Style>
-                      </ListBox.ItemContainerStyle>
-                    </ListBox>
-                  </Expander>
-                  <ProgressBar Maximum="100" Value="{Binding Progress, Mode=OneWay}" Height="3" Margin="0,10,0,0" BorderThickness="0" Foreground="#149788" Background="#E8F2F1"/>
-                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding ActionsVisibility}">
-                    <Button x:Name="CancelCard" Content="Cancelar lista" Visibility="{Binding CancelVisibility}" Foreground="#A33E27" Margin="0,4,0,0"/>
-                    <Button x:Name="RetryCard" Content="Reintentar pendientes" Visibility="{Binding RetryVisibility}" Margin="0,4,0,0"/>
-                  </StackPanel>
-                </StackPanel>
+                    </Grid>
+                  </Expander.Header>
+                  <Border Margin="9,1,9,8" Padding="0,9,0,0" BorderBrush="#DFE8EB" BorderThickness="0,1,0,0">
+                    <StackPanel>
+                      <ListBox x:Name="TrackList" ItemsSource="{Binding Tracks}" ItemTemplate="{StaticResource TrackTemplate}"
+                               Background="Transparent" BorderThickness="0" Padding="0" MaxHeight="265"
+                               ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                               ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                               AutomationProperties.Name="Pistas del enlace">
+                        <ListBox.ItemContainerStyle>
+                          <Style TargetType="ListBoxItem">
+                            <Setter Property="Focusable" Value="False"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter HorizontalAlignment="Stretch"/></ControlTemplate></Setter.Value></Setter>
+                          </Style>
+                        </ListBox.ItemContainerStyle>
+                      </ListBox>
+                      <WrapPanel HorizontalAlignment="Right" Visibility="{Binding ActionsVisibility}">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding PreviewVisibility}">
+                          <Button x:Name="ToggleSelection" Content="Seleccionar todo" Margin="0,4,3,0"/>
+                          <Button x:Name="StartCard" Content="Descargar selección" IsEnabled="{Binding HasSelection}" Background="#E6F6F2" Margin="0,4,3,0"/>
+                        </StackPanel>
+                        <Button x:Name="RetryCard" Content="Reintentar errores temporales" Visibility="{Binding RetryVisibility}" Margin="0,4,0,0"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </Expander>
+                  <Button x:Name="RemoveCard" Width="34" Height="34" Padding="0" Foreground="#526A74"
+                          HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,24,4,0"
+                          ToolTip="Quitar enlace de la cola" AutomationProperties.Name="Quitar enlace de la cola">
+                    <Viewbox Width="18" Height="18"><Path Style="{StaticResource Glyph}" Data="{StaticResource Trash}"/></Viewbox>
+                  </Button>
+                </Grid>
               </Border>
             </DataTemplate>
           </ListBox.ItemTemplate>

@@ -55,7 +55,7 @@ namespace Brisa
                     string prop = attribute.LocalName;
                     if (element.LocalName == "Setter" && prop == "Value") prop = element.GetAttribute("Property");
                     if (prop != "Text" && prop != "Content" && prop != "Header" && prop != "ToolTip" &&
-                        prop != "AutomationProperties.Name") continue;
+                        prop != "AutomationProperties.Name" && prop != "AutomationProperties.HelpText") continue;
                     string key;
                     if (Keys.TryGetValue(attribute.Value, out key)) attribute.Value = "{DynamicResource " + key + "}";
                 }

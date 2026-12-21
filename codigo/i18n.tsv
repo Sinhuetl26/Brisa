@@ -119,3 +119,34 @@ No se encontró el contenido del enlace (404).	The linked content was not found 
 No se encontraron pistas en el enlace de lista.	No tracks were found at the playlist link.	此播放列表链接中未找到内容。	Im Playlist-Link wurden keine Titel gefunden.	Aucune piste n’a été trouvée dans le lien de playlist.	Nenhuma faixa foi encontrada no link da playlist.
 La lista no devolvió pistas accesibles.	The playlist did not return any accessible tracks.	播放列表中没有可访问的内容。	Die Playlist enthält keine zugänglichen Titel.	La playlist ne contient aucune piste accessible.	A playlist não retornou nenhuma faixa acessível.
 Elige una carpeta de destino con una ruta más corta.	Choose a destination folder with a shorter path.	请选择路径较短的目标文件夹。	Wähle einen Zielordner mit einem kürzeren Pfad.	Choisissez un dossier de destination dont le chemin est plus court.	Escolha uma pasta de destino com um caminho mais curto.
+Retomar cola	Resume queue	继续队列	Warteschlange fortsetzen	Reprendre la file	Retomar fila
+Vista previa	Preview	预览	Vorschau	Aperçu	Prévia
+Descargar selección	Download selection	下载所选项目	Auswahl herunterladen	Télécharger la sélection	Baixar seleção
+Seleccionar todo	Select all	全选	Alles auswählen	Tout sélectionner	Selecionar tudo
+Por seleccionar	Ready to select	等待选择	Zur Auswahl	Prêt à sélectionner	Pronto para selecionar
+Ya descargada	Already downloaded	已下载	Bereits heruntergeladen	Déjà téléchargé	Já baixado
+No seleccionada	Not selected	未选择	Nicht ausgewählt	Non sélectionné	Não selecionado
+Seleccionar pista	Select track	选择项目	Titel auswählen	Sélectionner la piste	Selecionar faixa
+No disponible	Unavailable	不可用	Nicht verfügbar	Indisponible	Indisponível
+Error temporal	Temporary error	临时错误	Vorübergehender Fehler	Erreur temporaire	Erro temporário
+Reintentar errores temporales	Retry temporary errors	重试临时错误	Vorübergehende Fehler erneut versuchen	Réessayer les erreurs temporaires	Tentar novamente erros temporários
+Cola guardada. Pulsa Retomar cola para continuar.	Queue restored. Select Resume queue to continue.	队列已恢复。选择“继续队列”以继续。	Warteschlange wiederhergestellt. Wähle „Warteschlange fortsetzen“.	File restaurée. Sélectionnez « Reprendre la file » pour continuer.	Fila restaurada. Selecione Retomar fila para continuar.
+No se pudo abrir la cola guardada.	Could not open the saved queue.	无法打开已保存的队列。	Gespeicherte Warteschlange konnte nicht geöffnet werden.	Impossible d’ouvrir la file enregistrée.	Não foi possível abrir a fila salva.
+No se pudo guardar la cola.	Could not save the queue.	无法保存队列。	Warteschlange konnte nicht gespeichert werden.	Impossible d’enregistrer la file.	Não foi possível salvar a fila.
+¿Cerrar Brisa y guardar las descargas pendientes para retomarlas después?	Close Brisa and save pending downloads to resume later?	关闭 Brisa 并保存未完成的下载以便稍后继续？	Brisa schließen und ausstehende Downloads speichern?	Fermer Brisa et enregistrer les téléchargements en attente pour les reprendre plus tard ?	Fechar o Brisa e salvar os downloads pendentes para retomá-los depois?
+{0}/{1} seleccionadas	{0}/{1} selected	已选 {0}/{1}	{0}/{1} ausgewählt	{0}/{1} sélectionnés	{0}/{1} selecionados
+{0} ya descargadas	{0} already downloaded	{0} 个已下载	{0} bereits heruntergeladen	{0} déjà téléchargés	{0} já baixados
+{0} omitidas	{0} skipped	已跳过 {0} 个	{0} übersprungen	{0} ignorés	{0} ignorados
+Video {0}	Video {0}	视频 {0}	Video {0}	Vidéo {0}	Vídeo {0}
+Enlace de video	Video link	视频链接	Videolink	Lien vidéo	Link de vídeo
+En paralelo	In parallel	并行下载	Parallel	En parallèle	Em paralelo
+Retirado por derechos de autor	Removed due to copyright	因版权原因移除	Aus urheberrechtlichen Gründen entfernt	Retiré pour des raisons de droits d'auteur	Removido por direitos autorais
+Solo para miembros	Members only	仅限会员	Nur für Mitglieder	Réservé aux membres	Somente para membros
+No disponible en tu región	Unavailable in your region	您所在的地区无法观看	In deiner Region nicht verfügbar	Indisponible dans votre région	Indisponível na sua região
+No hay espacio en el disco	Disk is full	磁盘空间不足	Datenträger voll	Disque plein	Disco cheio
+Permiso denegado	Permission denied	权限不足	Zugriff verweigert	Accès refusé	Permissão negada
+{0} en vista previa	{0} in preview	预览中：{0}	{0} in der Vorschau	{0} en aperçu	{0} na prévia
+Abrir o cerrar los detalles del enlace	Expand or collapse link details	展开或收起链接详情	Linkdetails ein- oder ausklappen	Développer ou réduire les détails du lien	Expandir ou recolher os detalhes do link
+Quitar enlace de la cola	Remove link from queue	从队列移除链接	Link aus Warteschlange entfernen	Retirer le lien de la file	Remover link da fila
+Quitar pista de la cola	Remove track from queue	从队列移除视频	Titel aus Warteschlange entfernen	Retirer la piste de la file	Remover item da fila
+Revisar los enlaces antes de descargar (Ctrl+Intro)	Review links before downloading (Ctrl+Enter)	下载前查看链接（Ctrl+Enter）	Links vor dem Download prüfen (Strg+Eingabe)	Vérifier les liens avant le téléchargement (Ctrl+Entrée)	Revisar os links antes de baixar (Ctrl+Enter)

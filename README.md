@@ -8,14 +8,16 @@ Brisa es una app para Windows que organiza descargas de video MP4 y audio MP3. P
 
 **[Descargar Brisa para Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)**
 
-Abre `Brisa.exe` y elige si prefieres usarlo sin instalar o instalarlo solo para tu usuario. La primera vez necesita internet para preparar sus componentes automáticamente. No pide permisos de administrador. Cambia el idioma o el tema en **Configuración**.
+Abre `Brisa.exe` y elige si prefieres usarlo sin instalar o agregarlo al menú Inicio para tu usuario. La primera vez requiere internet para preparar sus componentes. No pide permisos de administrador.
 
-- **Una tarjeta por enlace.** Expande una playlist para ver el título, estado y progreso de cada pista.
-- **Cola continua.** Añade enlaces mientras descargas y cancela o reintenta por pista o por playlist.
-- **Descargas en paralelo.** Equilibrado permite 10 simultáneas. Ajusta el límite global de 1 a 25.
-- **A tu gusto.** Temas Claro, Oscuro y Sistema. Interfaz en español, inglés, chino simplificado, alemán, francés y portugués.
+- **Vista previa antes de descargar.** Pega enlaces individuales y playlists juntos, elige las pistas y pulsa **Descargar selección**.
+- **Tarjetas con portada.** Abre una tarjeta para ver sus pistas y su progreso. Las miniaturas de YouTube siguen visibles al terminar.
+- **Orden original.** Los archivos conservan el número de pista de la playlist aunque omitas elementos.
+- **Cola guardada.** Retoma tareas pendientes al volver a abrir Brisa. Quita enlaces o pistas sin borrar archivos y reintenta errores temporales.
+- **Descargas en paralelo.** Ajusta el límite global de 1 a 25. Equilibrado usa 10.
+- **Configuración.** Temas Claro, Oscuro y Sistema. Interfaz en español, inglés, chino simplificado, alemán, francés y portugués.
 
-Brisa usa [yt-dlp](https://github.com/yt-dlp/yt-dlp) para descargar, [FFmpeg](https://ffmpeg.org/) para convertir y [Node.js](https://nodejs.org/) como componente auxiliar. Descarga solo contenido que tengas permiso de guardar.
+Brisa usa [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/) y [Node.js](https://nodejs.org/). Descarga solo contenido que tengas permiso de guardar.
 
 ## English
 
@@ -23,11 +25,13 @@ Brisa is a Windows app that organizes MP4 video and MP3 audio downloads. Paste i
 
 **[Download Brisa for Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)**
 
-Open `Brisa.exe` and choose whether to run it without installing or install it for your account only. Internet is required on first launch to set up components automatically. No administrator access is required. Change language or theme later in **Settings**.
+Open `Brisa.exe` and choose portable mode or add it to the Start menu for your account. Internet is required on first launch to set up components. No administrator access is required.
 
-- **One card per link.** Expand a playlist to see each track’s title, status, and progress.
-- **Continuous queue.** Add links while downloading and cancel or retry individual tracks or entire playlists.
-- **Parallel downloads.** Balanced runs up to 10 at a time. Set a global limit of 1 to 25.
-- **Make it yours.** Light, Dark, and System themes. Available in Spanish, English, Simplified Chinese, German, French, and Portuguese.
+- **Preview before downloading.** Paste individual links and playlists together, pick tracks, and choose **Download selection**.
+- **Cards with covers.** Open a card to see its tracks and progress. YouTube thumbnails remain visible after downloading.
+- **Original playlist order.** Files keep the original track numbers even when you skip tracks.
+- **Saved queue.** Resume pending tasks when you reopen Brisa. Remove links or tracks without deleting files, and retry temporary errors.
+- **Parallel downloads.** Set a global limit of 1 to 25. Balanced runs up to 10 at a time.
+- **Settings.** Light, Dark, and System themes. Available in Spanish, English, Simplified Chinese, German, French, and Portuguese.
 
-Brisa uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) for downloads, [FFmpeg](https://ffmpeg.org/) for conversion, and [Node.js](https://nodejs.org/) as a supporting component. Only download content you have permission to save.
+Brisa uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), and [Node.js](https://nodejs.org/). Only download content you have permission to save.

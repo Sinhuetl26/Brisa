@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Threading;
+using System.Text.RegularExpressions;
+using System.Windows.Media.Imaging;
 
 namespace Brisa
 {
@@ -13,7 +15,70 @@ namespace Brisa
         public string State { get; private set; }
         public string Url { get; private set; }
         public string Title { get; private set; }
+        public string DisplayTitle
+        {
+            get
+            {
+                return String.IsNullOrWhiteSpace(Title) ?
+                    (TrackIndex > 0 ? L.T("Video {0}", TrackIndex) : L.T("Enlace de video")) : Title;
+            }
+        }
+        private bool thumbnailRequested, thumbnailDeferred;
+        private BitmapSource thumbnail;
+        internal Uri ThumbnailAddress { get { return InspectPlaylist ? null : PreviewImages.Address(Url); } }
+        public BitmapSource Thumbnail { get { return GetThumbnail(false); } }
+
+        internal BitmapSource GetThumbnail(bool forCover)
+        {
+            if (thumbnail != null || thumbnailRequested) return thumbnail;
+            if (!forCover && Card != null && !Card.Expanded)
+            {
+                thumbnailDeferred = true;
+                return null;
+            }
+            thumbnailDeferred = false;
+            thumbnailRequested = true;
+            Uri address = ThumbnailAddress;
+            if (address != null) RequestThumbnail(address);
+            return thumbnail;
+        }
+
+        internal void ThumbnailExpanded()
+        {
+            if (!thumbnailDeferred || thumbnailRequested) return;
+            thumbnailDeferred = false;
+            NotifyThumbnail();
+        }
+
+        private async void RequestThumbnail(Uri address)
+        {
+            var image = await PreviewImages.Load(address);
+            if (image == null) return;
+            thumbnail = image;
+            NotifyThumbnail();
+            if (Card != null) Card.ThumbnailReady(this);
+        }
+
+        private void NotifyThumbnail()
+        {
+            var handler = PropertyChanged;
+            if (handler != null) handler(this, new PropertyChangedEventArgs("Thumbnail"));
+        }
+
         public bool InspectPlaylist { get; set; }
+        public FailureKind Failure { get; private set; }
+        public string FailureMessage { get; private set; }
+        public string RawError { get; private set; }
+        private bool selected = true;
+        public bool Selected {
+            get { return selected; }
+            set {
+                if (selected == value) return;
+                selected = value;
+                if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("Selected"));
+                if (Card != null) Card.Refresh();
+            }
+        }
         public int TrackIndex { get; set; }
         public string Prefix { get; set; }
         public QueueCard Card { get; set; }
@@ -27,6 +92,11 @@ namespace Brisa
         {
             get
             {
+                if (State == "Failed")
+                {
+                    string reason = DownloadFailure.Reason(RawError);
+                    return reason != null ? L.T(reason) : L.T(infoKey);
+                }
                 if (infoKey != "Descargando") return L.T(infoKey) + infoSuffix;
                 string amount = bytesTotal > 0 ? L.T("{0} de {1}", Size(bytesDone), Size(bytesTotal)) : Size(bytesDone);
                 return L.T(infoKey) + "  ·  " + amount + (bytesPerSecond > 0 ? "  ·  " + Size(bytesPerSecond) + "/s" : "");
@@ -37,12 +107,12 @@ namespace Brisa
         public string Percent { get; private set; }
         public double Progress { get; private set; }
         public CancellationTokenSource Stop { get; private set; }
-        public bool Finished { get { return State != "Active" && State != "Queued"; } }
+        public bool Finished { get { return State != "Active" && State != "Queued" && State != "Preview"; } }
         private string Format { get { return Audio ? "MP3" : "MP4"; } }
 
         public Item(string url, string folder, bool audio, int quality)
         {
-            Title = Url = url;
+            Url = url;
             Folder = folder;
             Audio = audio;
             Quality = quality;
@@ -51,7 +121,12 @@ namespace Brisa
 
         public void SetPreviewTitle(string title)
         {
-            if (!String.IsNullOrWhiteSpace(title)) Title = title.Trim();
+            if (String.IsNullOrWhiteSpace(title)) return;
+            string candidate = title.Trim();
+            Uri absolute;
+            if (Uri.TryCreate(candidate, UriKind.Absolute, out absolute) &&
+                (absolute.Scheme == "http" || absolute.Scheme == "https")) return;
+            Title = candidate;
         }
 
         internal void Refresh()
@@ -63,6 +138,7 @@ namespace Brisa
         public void Enqueue()
         {
             State = "Queued";
+            Failure = FailureKind.None; RawError = FailureMessage = FilePath = null;
             SetInfo("En espera", "  ·  " + Format);
             Detail = Url;
             Progress = 0;
@@ -70,6 +146,35 @@ namespace Brisa
             Refresh();
         }
 
+        internal void AsPreview(string alreadyDownloaded)
+        {
+            State = "Preview";
+            FilePath = alreadyDownloaded;
+            Selected = alreadyDownloaded == null;
+            SetInfo(alreadyDownloaded == null ? "Por seleccionar" : "Ya descargada");
+            Detail = alreadyDownloaded == null ? Url : alreadyDownloaded + Environment.NewLine + Url;
+            Refresh();
+        }
+        internal void Skip(string alreadyDownloaded)
+        {
+            State = "Skipped"; FilePath = alreadyDownloaded;
+            SetInfo(alreadyDownloaded == null ? "No seleccionada" : "Ya descargada");
+            Detail = alreadyDownloaded == null ? Url : alreadyDownloaded + Environment.NewLine + Url;
+            Refresh();
+        }
+        internal void Restore(SavedItem saved)
+        {
+            if (saved.State == "Preview") { AsPreview(saved.FilePath); Selected = saved.Selected; }
+            else if (saved.State == "Skipped") Skip(saved.FilePath);
+            else if (saved.State == "Done" && File.Exists(saved.FilePath))
+            {
+                if (Title == Path.GetFileName(saved.FilePath)) Title = null; // Legacy snapshots stored the full filename.
+                End(saved.FilePath, null);
+            }
+            else if (saved.State == "Failed") End(null, saved.Error ?? L.T("Error"), (FailureKind)saved.Failure, saved.Raw);
+            else if (saved.State == "Canceled") End(null, null);
+            else Enqueue();
+        }
         public void Start()
         {
             Stop = new CancellationTokenSource();
@@ -80,7 +185,7 @@ namespace Brisa
 
         public void Cancel()
         {
-            if (State == "Queued") End(null, null);
+            if (State == "Queued" || State == "Preview") End(null, null);
             else if (State == "Active")
             {
                 SetInfo("Cancelando…");
@@ -89,7 +194,7 @@ namespace Brisa
             }
         }
 
-        public void End(string path, string error)
+        public void End(string path, string error, FailureKind failure = FailureKind.Other, string raw = null)
         {
             if (Stop != null) Stop.Dispose();
             Stop = null;
@@ -98,7 +203,13 @@ namespace Brisa
             {
                 State = "Done";
                 FilePath = Detail = path;
-                Title = Path.GetFileName(path);
+                if (Title == null)
+                {
+                    string stem = Path.GetFileNameWithoutExtension(path);
+                    if (!String.IsNullOrEmpty(Prefix) && stem.StartsWith(Prefix, StringComparison.Ordinal))
+                        stem = stem.Substring(Prefix.Length);
+                    SetPreviewTitle(Regex.Replace(stem, @" \[[^\[\]]{1,24}\](?: \(\d+\))?$", ""));
+                }
                 SetInfo("Completada", "  ·  " + Format);
                 try { infoSuffix += "  ·  " + Size(new FileInfo(path).Length); }
                 catch (IOException) { }
@@ -107,8 +218,9 @@ namespace Brisa
             else if (error != null)
             {
                 State = "Failed";
-                SetInfo("Error", "  ·  " + error);
-                Detail = error + Environment.NewLine + Url;
+                Failure = failure; RawError = raw; FailureMessage = error;
+                SetInfo(failure == FailureKind.Unavailable ? "No disponible" : failure == FailureKind.Transient ? "Error temporal" : "Error");
+                Detail = error + (String.IsNullOrWhiteSpace(raw) || raw == error ? "" : Environment.NewLine + raw) + Environment.NewLine + Url;
             }
             else
             {
@@ -139,7 +251,7 @@ namespace Brisa
             if (message.StartsWith("TITLE|"))
             {
                 string title = message.Substring(6).Trim();
-                if (title != "" && title != "NA") Title = title;
+                if (title != "NA") SetPreviewTitle(title);
             }
             else if (message.StartsWith("PROC|"))
             {

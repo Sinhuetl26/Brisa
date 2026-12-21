@@ -68,6 +68,15 @@ namespace Brisa
             window = new Window { Owner = owner, Width = 446, SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false, FontFamily = new FontFamily("Segoe UI"), FontSize = 14 };
+            // An owned window is not a logical child of its owner. Copy the Brisa
+            // templates here; all palette references resolve against this preview.
+            foreach (Type type in new[] { typeof(ComboBox), typeof(ComboBoxItem), typeof(Button) })
+            {
+                object style = owner.Resources[type];
+                if (style is Style) window.Resources[type] = style;
+            }
+            window.SetResourceReference(Window.BackgroundProperty, SystemColors.WindowBrushKey);
+            window.SetResourceReference(Window.ForegroundProperty, SystemColors.WindowTextBrushKey);
             panel = new StackPanel { Margin = new Thickness(24) };
             window.Content = panel;
             heading = new TextBlock { FontSize = 23, FontWeight = FontWeights.SemiBold };
@@ -102,7 +111,7 @@ namespace Brisa
         }
         private ComboBox Choice()
         {
-            var box = new ComboBox { MinHeight = 31 };
+            var box = new ComboBox { MinHeight = 31, Height = 38 };
             panel.Children.Add(box); return box;
         }
         private void Refresh(object sender, SelectionChangedEventArgs args)
@@ -126,13 +135,6 @@ namespace Brisa
             System.Windows.Automation.AutomationProperties.SetName(theme, themeLabel.Text);
             System.Windows.Automation.AutomationProperties.SetName(install, installLabel.Text);
             Theme.Apply(window.Resources, ThemeCodes[t]);
-            window.SetResourceReference(Window.BackgroundProperty, SystemColors.WindowBrushKey);
-            window.SetResourceReference(Window.ForegroundProperty, SystemColors.WindowTextBrushKey);
-            foreach (var control in new Control[] { language, theme, install, apply, cancel })
-            {
-                control.SetResourceReference(Control.ForegroundProperty, SystemColors.ControlTextBrushKey);
-                control.SetResourceReference(Control.BackgroundProperty, SystemColors.ControlBrushKey);
-            }
             refreshing = false;
         }
         public bool Show(UiOptions options)

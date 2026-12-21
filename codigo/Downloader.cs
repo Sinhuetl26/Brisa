@@ -59,8 +59,8 @@ namespace Brisa
                 token.ThrowIfCancellationRequested();
                 // --ignore-errors puede proporcionar una lista útil aunque falle una entrada.
                 if (json == null)
-                    throw new InvalidOperationException(error == null && code == 0
-                        ? L.T("No se pudo leer la lista. Comprueba que el enlace sea público.") : Explain(error, code));
+                    throw new DownloadFailure(error == null && code == 0
+                        ? L.T("No se pudo leer la lista. Comprueba que el enlace sea público.") : Explain(error, code), error);
                 return Playlist.Parse(json, token);
             }
             catch (Exception)
@@ -110,7 +110,7 @@ namespace Brisa
                 }, token);
 
                 token.ThrowIfCancellationRequested();
-                if (code != 0) throw new InvalidOperationException(Explain(error, code));
+                if (code != 0) throw new DownloadFailure(Explain(error, code), error);
                 string extension = audio ? ".mp3" : ".mp4";
                 if (String.IsNullOrWhiteSpace(file) ||
                     !String.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), stage, StringComparison.OrdinalIgnoreCase) ||
@@ -147,7 +147,7 @@ namespace Brisa
                 "--no-playlist", "-I", "1", "--no-overwrites",
                 "--windows-filenames", "-o", "%(title)." + titleLength + "s [%(id).24s].%(ext)s",
                 "--no-simulate", "--newline", "--progress", "--progress-delta", "0.25",
-                "--print", "before_dl:TITLE|%(title)S",
+                "--print", "before_dl:TITLE|%(title)s",
                 "--progress-template", "download:PROG|%(progress.status)s|%(progress.downloaded_bytes)s|" +
                     "%(progress.total_bytes,progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
                 "--progress-template", "postprocess:PROC|%(progress.status)s",

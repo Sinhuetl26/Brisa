@@ -19,7 +19,7 @@ using System.Windows.Threading;
 
 namespace Brisa
 {
-    internal sealed class MainWindow
+    internal sealed partial class MainWindow
     {
         private static readonly int[] Limits = Enumerable.Range(1, 25).ToArray();
         private static readonly int[] Heights = { 0, 2160, 1440, 1080, 720, 480, 360 };
@@ -72,7 +72,7 @@ namespace Brisa
             Find<Button>(name).Click += delegate { action(); };
         }
 
-        public MainWindow(string testFolder = null)
+        public MainWindow(string testFolder = null, string storage = null)
         {
             ui = testFolder == null ? UiOptions.Load() : new UiOptions { Language = L.Language, Theme = "light" };
             L.Language = ui.Language;
@@ -105,8 +105,7 @@ namespace Brisa
             list.ItemsSource = cards;
             list.Tag = 680.0;
             list.SizeChanged += delegate { LayoutCards(); };
-            parallel.ItemsSource = Limits.Select(n => n == 10 ? "Equilibrado · 10" :
-                n == 25 ? "Máximo · 25" : n + " en paralelo").ToArray();
+            parallel.ItemsSource = ParallelOptions();
             parallel.SelectedIndex = 9;
             list.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnRowAction));
             if (testFolder == null)
@@ -144,6 +143,7 @@ namespace Brisa
             Click("Download", Submit);
             Click("CancelAll", CancelAll);
             Click("ClearDone", ClearDone);
+            Click("StartPreviewSelection", StartAllPreviews);
             Click("Minimize", delegate { View.WindowState = WindowState.Minimized; });
             Click("Maximize", delegate {
                 View.WindowState = View.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
@@ -168,6 +168,13 @@ namespace Brisa
             UpdateAction();
             if (testFolder == null) View.Loaded += InitializeRelease;
             ApplyUi();
+            SetupQueue(testFolder == null ? Path.Combine(Bootstrap.Data, "queue-v2") : storage);
+        }
+
+        private static string[] ParallelOptions()
+        {
+            return Limits.Select(n => n == 10 ? L.T("Equilibrado · 10") :
+                n == 25 ? L.T("Máximo · 25") : n.ToString(CultureInfo.CurrentCulture)).ToArray();
         }
 
         private void ApplyUi()
@@ -179,8 +186,7 @@ namespace Brisa
             Find<Grid>("Scenery").Opacity = dark ? 0.18 : 0.55;
             refreshingUi = true;
             int i = parallel.SelectedIndex < 0 ? 9 : parallel.SelectedIndex;
-            parallel.ItemsSource = Limits.Select(n => n == 10 ? L.T("Equilibrado · 10") :
-                n == 25 ? L.T("Máximo · 25") : L.T("{0} en paralelo", n)).ToArray();
+            parallel.ItemsSource = ParallelOptions();
             parallel.SelectedIndex = i;
             refreshingUi = false;
             SetQuality();
@@ -198,6 +204,7 @@ namespace Brisa
                 if (first && ui.Installed) Bootstrap.InstallForUser();
                 ui.Save();
                 ApplyUi();
+
                 return true;
             }
             catch (Exception error)
@@ -307,7 +314,7 @@ namespace Brisa
         private static bool IsUrl(string text)
         {
             Uri uri;
-            return Uri.TryCreate(text, UriKind.Absolute, out uri) && !String.IsNullOrEmpty(uri.Host) &&
+            return Uri.TryCreate(text, UriKind.Absolute, out uri) && !String.IsNullOrEmpty(uri.Host) && String.IsNullOrEmpty(uri.UserInfo) &&
                 (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
         }
 
@@ -354,10 +361,11 @@ namespace Brisa
                 var group = new QueueCard(url, inspect);
                 var item = new Item(url, folder, mp3, q) { InspectPlaylist = inspect, Card = group };
                 group.Tracks.Add(item);
-                group.Expanded = !inspect;
+
                 cards.Add(group);
+                group.PropertyChanged += (s, e) => { if (e.PropertyName == "Expanded") ScheduleQueueSave(); };
                 items.Add(item);
-                Enqueue(item);
+                if (inspect) Enqueue(item); else PrepareDirectPreview(item);
             }
             links.Clear();
             if (tokens.Any(s => !IsUrl(s))) Notice(L.T("Se añadió lo válido y se omitió el texto que no era un enlace."));
@@ -383,6 +391,7 @@ namespace Brisa
         private void Dispatch()
         {
             if (closing) return;
+            if (resumeNeeded) { UpdateQueue(); return; }
             int lookupCount = active.Count(i => i.InspectPlaylist);
             while (lookups.Count > 0 && lookupCount < 2)
             {
@@ -409,8 +418,7 @@ namespace Brisa
 
         private void ExpandPlaylist(Item marker, Playlist playlist)
         {
-            string destination = playlist.CreateFolder(marker.Folder);
-            int width = Math.Max(2, playlist.Links.Count.ToString(CultureInfo.InvariantCulture).Length);
+            string destination = playlist.CreateFolder(marker.Folder, items.Where(i => i != marker && !i.InspectPlaylist && i.Card != marker.Card).Select(i => i.Folder));
             var group = marker.Card;
             group.Name = String.IsNullOrWhiteSpace(playlist.Title) ? "Playlist" : playlist.Title;
             var tracks = new List<Item>();
@@ -418,9 +426,11 @@ namespace Brisa
             {
                 var track = new Item(playlist.Links[i], destination, marker.Audio, marker.Quality);
                 track.SetPreviewTitle(playlist.Titles[i]);
-                track.TrackIndex = i + 1;
-                track.Prefix = track.TrackIndex.ToString("D" + width, CultureInfo.InvariantCulture) + " - ";
+                track.TrackIndex = playlist.Positions[i];
+                track.Prefix = playlist.FilePrefix(i);
                 track.Card = group;
+                track.AsPreview(FindDownloaded(track.Url, track.Audio, track.Quality, marker.Folder));
+                track.PropertyChanged += PreviewSelectionChanged;
                 tracks.Add(track);
             }
             // Keep the same card and user expansion state as the metadata arrives.
@@ -431,8 +441,9 @@ namespace Brisa
             {
                 items.Insert(index++, track);
                 group.Tracks.Add(track);
-                pending.AddLast(track);
+                // Select before placing any tracks in the download queue.
             }
+
             group.Refresh();
         }
 
@@ -441,7 +452,8 @@ namespace Brisa
             item.Start();
             item.Card.Refresh();
             var cancel = item.Stop;
-            string path = null, error = null;
+            string path = null, error = null, raw = null;
+            FailureKind kind = FailureKind.Other;
             try
             {
                 if (item.InspectPlaylist)
@@ -463,8 +475,10 @@ namespace Brisa
                 }
             }
             catch (OperationCanceledException) { }
+            catch (DownloadFailure e) { error = e.Message; raw = e.Raw; kind = e.Kind; }
             catch (Exception e) { error = e.Message; }
-            item.End(path, error);
+            item.End(path, error, kind, raw);
+            RecordDownload(item, path);
             if (item.InspectPlaylist && item.State == "Failed") item.Card.Name = "No se pudo leer la lista";
             item.Card.Refresh();
             active.Remove(item);
@@ -477,20 +491,37 @@ namespace Brisa
             var button = e.OriginalSource as Button;
             if (button == null) return;
             var group = button.DataContext as QueueCard;
-            if (group != null && (button.Name == "CancelCard" || button.Name == "RetryCard"))
+            if (group != null)
             {
+                if (button.Name == "RemoveCard") { e.Handled = true; RemoveCard(group); return; }
+                if (button.Name != "CancelCard" && button.Name != "RetryCard" &&
+                    button.Name != "StartCard" && button.Name != "ToggleSelection") return;
                 e.Handled = true;
+                if (button.Name == "StartCard") { StartSelected(group); return; }
+                if (button.Name == "ToggleSelection")
+                {
+                    foreach (var track in group.Tracks.Where(i => i.State == "Preview")) track.Selected = true;
+                    return;
+                }
                 foreach (var track in group.Tracks.ToArray())
                     if (button.Name == "CancelCard") CancelItem(track);
-                    else if (track.State == "Canceled" || track.State == "Failed") Enqueue(track);
+                    else if (track.State == "Failed" && track.Failure == FailureKind.Transient) Enqueue(track);
                 Dispatch();
                 return;
             }
             var item = button.DataContext as Item;
             if (item == null) return;
+            if (button.Name == "RemoveTrack") { e.Handled = true; RemoveTrack(item); return; }
+            if (button.Name != "Action") return;
             e.Handled = true;
-            if (item.State == "Done") Explore(item.FilePath, true);
-            else if (item.Finished) Enqueue(item);
+            if (item.State == "Done" || item.State == "Skipped")
+            {
+                if (!String.IsNullOrEmpty(item.FilePath)) Explore(item.FilePath, true);
+            }
+            else if (item.Finished)
+            {
+                if (item.Failure != FailureKind.Unavailable) Enqueue(item);
+            }
             else CancelItem(item);
             Dispatch();
         }
@@ -512,6 +543,7 @@ namespace Brisa
         {
             pump.Stop();
             foreach (var item in pending.Concat(lookups).Concat(active).ToArray()) CancelItem(item);
+            resumeNeeded = false;
             UpdateQueue();
         }
 
@@ -519,7 +551,7 @@ namespace Brisa
         {
             foreach (var group in cards.Where(c => c.Tracks.All(i => i.Finished)).ToArray())
             {
-                foreach (var item in group.Tracks) items.Remove(item);
+                foreach (var item in group.Tracks) { item.PropertyChanged -= PreviewSelectionChanged; items.Remove(item); }
                 cards.Remove(group);
             }
             UpdateQueue();
@@ -544,23 +576,31 @@ namespace Brisa
             {
                 int completed = items.Count(i => i.State == "Done");
                 int errors = items.Count(i => i.State == "Failed");
-                summary = L.T(completed == 1 ? "{0} completada" : "{0} completadas", completed);
-                if (errors > 0) summary += "  ·  " + L.T(errors == 1 ? "{0} error" : "{0} errores", errors);
-                else if (completed == 0) summary = L.T("Canceladas");
+                int canceled = items.Count(i => i.State == "Canceled");
+                int skipped = items.Count(i => i.State == "Skipped");
+                var counts = new List<string>();
+                if (completed > 0) counts.Add(L.T(completed == 1 ? "{0} completada" : "{0} completadas", completed));
+                if (errors > 0) counts.Add(L.T(errors == 1 ? "{0} error" : "{0} errores", errors));
+                if (canceled > 0) counts.Add(L.T("{0} cancelados", canceled));
+                if (skipped > 0) counts.Add(L.T("{0} omitidas", skipped));
+                summary = String.Join("  ·  ", counts);
             }
+            int previews = items.Count(i => i.State == "Preview");
+            if (previews > 0) summary += (summary.Length == 0 ? "" : "  ·  ") + L.T("{0} en vista previa", previews);
             Find<TextBlock>("Summary").Text = summary;
+            UpdatePreviewButton();
             Find<Button>("CancelAll").Visibility = working > 0 ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("ClearDone").Visibility = cards.Any(c => c.Tracks.All(i => i.Finished)) ? Visibility.Visible : Visibility.Collapsed;
+            Find<Button>("ResumeQueue").Visibility = resumeNeeded && waiting > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ScheduleQueueSave();
             UpdateAction();
         }
 
         private void UpdateAction()
         {
             int n = Tokens().Where(IsUrl).Distinct(StringComparer.Ordinal).Count();
-            bool busy = active.Count + pending.Count + lookups.Count > 0;
             Find<Button>("Download").IsEnabled = n > 0 && !closing && toolsReady && !preparing;
-            Find<TextBlock>("ActionText").Text = busy ? (n > 1 ? L.T("Añadir {0} a la cola", n) : L.T("Añadir a la cola"))
-                : (n > 1 ? L.T("Descargar ({0})", n) : L.T("Descargar"));
+            Find<TextBlock>("ActionText").Text = L.T("Vista previa");
         }
 
         private void LayoutCards()
@@ -575,9 +615,11 @@ namespace Brisa
             if (preparing) { e.Cancel = true; return; } if (closing) { e.Cancel = active.Count != 0; return; }
             if (active.Count + pending.Count + lookups.Count > 0)
             {
-                if (MessageBox.Show(View, L.T("¿Cancelar las descargas pendientes y cerrar Brisa?"), "Brisa",
+                if (MessageBox.Show(View, L.T("¿Cerrar Brisa y guardar las descargas pendientes para retomarlas después?"), "Brisa",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 { e.Cancel = true; return; }
+                foreach (var item in pending.Concat(lookups).Concat(active)) pauseAtExit.Add(item);
+                SaveQueue();
                 closing = true;
                 View.IsEnabled = false;
                 CancelAll();
