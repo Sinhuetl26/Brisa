@@ -21,7 +21,18 @@ namespace Brisa
         public bool Audio { get; private set; }
         public int Quality { get; private set; }
         public string FilePath { get; private set; }
-        public string Info { get; private set; }
+        private string infoKey, infoSuffix = "";
+        private double bytesDone, bytesTotal, bytesPerSecond;
+        public string Info
+        {
+            get
+            {
+                if (infoKey != "Descargando") return L.T(infoKey) + infoSuffix;
+                string amount = bytesTotal > 0 ? L.T("{0} de {1}", Size(bytesDone), Size(bytesTotal)) : Size(bytesDone);
+                return L.T(infoKey) + "  ·  " + amount + (bytesPerSecond > 0 ? "  ·  " + Size(bytesPerSecond) + "/s" : "");
+            }
+        }
+        private void SetInfo(string key, string suffix = "") { infoKey = key; infoSuffix = suffix; }
         public string Detail { get; private set; }
         public string Percent { get; private set; }
         public double Progress { get; private set; }
@@ -43,7 +54,7 @@ namespace Brisa
             if (!String.IsNullOrWhiteSpace(title)) Title = title.Trim();
         }
 
-        private void Refresh()
+        internal void Refresh()
         {
             if (PropertyChanged != null)
                 PropertyChanged(this, new PropertyChangedEventArgs(String.Empty));
@@ -52,7 +63,7 @@ namespace Brisa
         public void Enqueue()
         {
             State = "Queued";
-            Info = "En espera  ·  " + Format;
+            SetInfo("En espera", "  ·  " + Format);
             Detail = Url;
             Progress = 0;
             Percent = "";
@@ -63,7 +74,7 @@ namespace Brisa
         {
             Stop = new CancellationTokenSource();
             State = "Active";
-            Info = InspectPlaylist ? "Leyendo lista…" : "Obteniendo información…";
+            SetInfo(InspectPlaylist ? "Leyendo lista…" : "Obteniendo información…");
             Refresh();
         }
 
@@ -72,7 +83,7 @@ namespace Brisa
             if (State == "Queued") End(null, null);
             else if (State == "Active")
             {
-                Info = "Cancelando…";
+                SetInfo("Cancelando…");
                 Stop.Cancel();
                 Refresh();
             }
@@ -88,21 +99,21 @@ namespace Brisa
                 State = "Done";
                 FilePath = Detail = path;
                 Title = Path.GetFileName(path);
-                Info = "Completada  ·  " + Format;
-                try { Info += "  ·  " + Size(new FileInfo(path).Length); }
+                SetInfo("Completada", "  ·  " + Format);
+                try { infoSuffix += "  ·  " + Size(new FileInfo(path).Length); }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
             else if (error != null)
             {
                 State = "Failed";
-                Info = "Error  ·  " + error;
+                SetInfo("Error", "  ·  " + error);
                 Detail = error + Environment.NewLine + Url;
             }
             else
             {
                 State = "Canceled";
-                Info = "Cancelada  ·  " + Format;
+                SetInfo("Cancelada", "  ·  " + Format);
             }
             Refresh();
         }
@@ -132,7 +143,7 @@ namespace Brisa
             }
             else if (message.StartsWith("PROC|"))
             {
-                Info = Audio ? "Preparando MP3…" : "Preparando MP4…";
+                SetInfo(Audio ? "Preparando MP3…" : "Preparando MP4…");
                 Progress = 100;
                 Percent = "";
             }
@@ -143,9 +154,10 @@ namespace Brisa
                 double done = Number(parts[2]), total = Number(parts[3]), speed = Number(parts[4]);
                 Progress = total > 0 ? Math.Min(100, 100 * done / total) : 0;
                 Percent = total <= 0 ? "" : Progress > 0 && Progress < 1 ? "<1 %" : Progress.ToString("0") + " %";
-                Info = "Descargando  ·  " + Size(done);
-                if (total > 0) Info += " de " + Size(total);
-                if (speed > 0) Info += "  ·  " + Size(speed) + "/s";
+                bytesDone = done; bytesTotal = total; bytesPerSecond = speed;
+                SetInfo("Descargando");
+
+
             }
             Refresh();
         }

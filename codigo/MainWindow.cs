@@ -37,13 +37,15 @@ namespace Brisa
         private readonly string settings;
         private string folder;
         private int videoIndex, audioIndex = 2;
-        private bool closing;
+        private bool closing, preparing, dark, refreshingUi;
+        private bool toolsReady = true;
+        private readonly UiOptions ui;
         public Window View { get; private set; }
 
         [STAThread]
         public static void Main()
         {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("es-ES");
+            CultureInfo.CurrentCulture = CultureInfo.CurrentCulture;
             try
             {
                 var app = new Application();
@@ -72,7 +74,14 @@ namespace Brisa
 
         public MainWindow(string testFolder = null)
         {
-            using (var stream = Resource("Main.xaml")) View = (Window)XamlReader.Load(stream);
+            ui = testFolder == null ? UiOptions.Load() : new UiOptions { Language = L.Language, Theme = "light" };
+            L.Language = ui.Language;
+            using (var stream = Resource("Main.xaml"))
+            using (var reader = new StreamReader(stream))
+                View = (Window)XamlReader.Parse(L.Xaml(Theme.Xaml(reader.ReadToEnd())));
+            L.Apply(View.Resources);
+            Theme.Apply(View.Resources, ui.Theme);
+            toolsReady = testFolder != null || !Bootstrap.NeedsTools();
             using (var stream = Resource("brisa.ico"))
             {
                 var icon = new IconBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
@@ -111,12 +120,12 @@ namespace Brisa
             SetDestination(folder);
             SetQuality();
             pump.Tick += delegate { Dispatch(); };
-            parallel.SelectionChanged += delegate { Dispatch(); };
+            parallel.SelectionChanged += delegate { if (!refreshingUi) Dispatch(); };
             audio.Checked += delegate { videoIndex = quality.SelectedIndex; SetQuality(); };
             audio.Unchecked += delegate { audioIndex = quality.SelectedIndex; SetQuality(); };
             links.TextChanged += delegate { UpdateInput(); };
-            links.GotKeyboardFocus += delegate { Find<Border>("InputFrame").BorderBrush = Brushes.LightSeaGreen; };
-            links.LostKeyboardFocus += delegate { Find<Border>("InputFrame").BorderBrush = (Brush)View.Resources["Line"]; };
+            links.GotKeyboardFocus += delegate { Find<Border>("InputFrame").SetResourceReference(Border.BorderBrushProperty, "Brisa_theme_focus"); };
+            links.LostKeyboardFocus += delegate { Find<Border>("InputFrame").SetResourceReference(Border.BorderBrushProperty, "Line"); };
             Find<Border>("InputFrame").MouseLeftButtonDown += delegate { links.Focus(); };
             View.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
@@ -127,6 +136,8 @@ namespace Brisa
                 }
             };
             Click("Paste", Paste);
+            Click("Settings", delegate { Configure(false); });
+            Click("PrepareTools", async delegate { await PrepareTools(); });
             Click("ClearLinks", delegate { links.Clear(); links.Focus(); });
             Click("Choose", ChooseFolder);
             Click("OpenFolder", delegate { Explore(folder, false); });
@@ -142,7 +153,7 @@ namespace Brisa
             {
                 bool large = View.WindowState == WindowState.Maximized;
                 Find<Button>("Maximize").Content = large ? "\uE923" : "\uE922";
-                Find<Button>("Maximize").ToolTip = large ? "Restaurar" : "Maximizar";
+                Find<Button>("Maximize").ToolTip = large ? L.T("Restaurar") : L.T("Maximizar");
                 ((Grid)View.Content).Margin = large ? new Thickness(7) : new Thickness(0);
             };
             View.SizeChanged += delegate
@@ -155,14 +166,96 @@ namespace Brisa
             };
             View.Closing += OnClosing;
             UpdateAction();
-            Notice(Downloader.MissingTools());
+            if (testFolder == null) View.Loaded += InitializeRelease;
+            ApplyUi();
+        }
+
+        private void ApplyUi()
+        {
+            L.Language = ui.Language;
+            dark = Theme.IsDark(ui.Theme);
+            Theme.Apply(View.Resources, ui.Theme);
+            L.Apply(View.Resources);
+            Find<Grid>("Scenery").Opacity = dark ? 0.18 : 0.55;
+            refreshingUi = true;
+            int i = parallel.SelectedIndex < 0 ? 9 : parallel.SelectedIndex;
+            parallel.ItemsSource = Limits.Select(n => n == 10 ? L.T("Equilibrado · 10") :
+                n == 25 ? L.T("Máximo · 25") : L.T("{0} en paralelo", n)).ToArray();
+            parallel.SelectedIndex = i;
+            refreshingUi = false;
+            SetQuality();
+            SetDestination(folder);
+            foreach (var item in items) item.Refresh();
+            foreach (var card in cards) card.Refresh();
+            UpdateQueue();
+        }
+
+        private bool Configure(bool first)
+        {
+            try
+            {
+                if (!new Preferences(View, ui, first).Show(ui)) return false;
+                if (first && ui.Installed) Bootstrap.InstallForUser();
+                ui.Save();
+                ApplyUi();
+                return true;
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(View, L.T(error.Message), "Brisa", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
+        }
+
+        private async void InitializeRelease(object sender, RoutedEventArgs args)
+        {
+            View.Loaded -= InitializeRelease;
+            if (!ui.Configured && !Configure(true)) { View.Close(); return; }
+            var watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            watch.Tick += delegate
+            {
+                if (ui.Theme == "system" && dark != Theme.IsDark("system"))
+                {
+                    dark = Theme.IsDark("system");
+                    Theme.Apply(View.Resources, ui.Theme);
+                    Find<Grid>("Scenery").Opacity = dark ? 0.18 : 0.55;
+                }
+            };
+            View.Closed += delegate { watch.Stop(); };
+            watch.Start();
+            if (Bootstrap.NeedsTools()) await PrepareTools();
+        }
+
+        private async Task PrepareTools()
+        {
+            if (preparing) return;
+            preparing = true;
+            toolsReady = false;
+            UpdateAction();
+            Find<Button>("PrepareTools").Visibility = Visibility.Collapsed;
+            var progress = new Progress<string>(message => Notice(message));
+            try
+            {
+                Notice(L.T("Preparando componentes…"));
+                await Task.Run(() => Bootstrap.Prepare((name, n) =>
+                    ((IProgress<string>)progress).Report(L.T("Preparando componentes…") + " " + name + " · " + n + "%")));
+                toolsReady = !Bootstrap.NeedsTools();
+                if (!toolsReady) throw new IOException(L.T("No se pudieron preparar los componentes."));
+                Notice(null);
+            }
+            catch (Exception error)
+            {
+                Notice(L.T("No se pudieron preparar los componentes.") + " " + L.T(error.GetBaseException().Message));
+                Find<Button>("PrepareTools").Visibility = Visibility.Visible;
+            }
+            finally { preparing = false; UpdateAction(); }
         }
 
         private void SetQuality()
         {
             bool mp3 = audio.IsChecked == true;
             quality.ItemsSource = mp3 ? Bitrates.Select(n => n + " kbps").ToArray()
-                : Heights.Select(n => n == 0 ? "Mejor disponible" : "Hasta " + n + "p").ToArray();
+                : Heights.Select(n => n == 0 ? L.T("Mejor disponible") : L.T("Hasta {0}p", n)).ToArray();
             quality.SelectedIndex = mp3 ? audioIndex : videoIndex;
         }
 
@@ -171,7 +264,7 @@ namespace Brisa
             folder = path;
             var label = Find<TextBlock>("Destination");
             label.Text = folder;
-            label.ToolTip = "Guardar en " + folder;
+            label.ToolTip = L.T("Guardar en {0}", folder);
         }
 
         private void ChooseFolder()
@@ -189,7 +282,7 @@ namespace Brisa
             try
             {
                 if (!file) Directory.CreateDirectory(path);
-                else if (!File.Exists(path)) { Notice("El archivo ya no está en esa carpeta."); return; }
+                else if (!File.Exists(path)) { Notice(L.T("El archivo ya no está en esa carpeta.")); return; }
                 var args = (file ? "/select," : "") + "\"" + path + (path.EndsWith("\\") ? "\\" : "") + "\"";
                 Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
                     "explorer.exe"), args) { UseShellExecute = false });
@@ -202,13 +295,13 @@ namespace Brisa
             try
             {
                 string text = Clipboard.GetText().Trim();
-                if (text == "") { Notice("Copia uno o varios enlaces para pegarlos aquí."); return; }
+                if (text == "") { Notice(L.T("Copia uno o varios enlaces para pegarlos aquí.")); return; }
                 links.AppendText((String.IsNullOrWhiteSpace(links.Text) ? "" : Environment.NewLine) + text);
                 links.CaretIndex = links.Text.Length;
                 links.ScrollToEnd();
                 links.Focus();
             }
-            catch (System.Runtime.InteropServices.ExternalException) { Notice("No se pudo leer el portapapeles. Inténtalo de nuevo."); }
+            catch (System.Runtime.InteropServices.ExternalException) { Notice(L.T("No se pudo leer el portapapeles. Inténtalo de nuevo.")); }
         }
 
         private static bool IsUrl(string text)
@@ -230,7 +323,7 @@ namespace Brisa
             Find<TextBlock>("Placeholder").Visibility = links.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("ClearLinks").Visibility = links.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             UpdateAction();
-            Find<TextBlock>("LinkCount").Text = n == 0 ? "" : n == 1 ? "1 detectado" : n + " detectados";
+            Find<TextBlock>("LinkCount").Text = n == 0 ? "" : n == 1 ? L.T("1 detectado") : L.T("{0} detectados", n);
         }
 
         private void Notice(string message)
@@ -242,13 +335,14 @@ namespace Brisa
 
         private void Submit()
         {
+            if (!toolsReady || preparing) return;
             string missing = Downloader.MissingTools();
             if (missing != null) { Notice(missing); return; }
             var tokens = Tokens();
             var urls = tokens.Where(IsUrl).Distinct(StringComparer.Ordinal).ToArray();
             if (urls.Length == 0)
             {
-                Notice("Pega al menos un enlace que empiece por https:// o http://.");
+                Notice(L.T("Pega al menos un enlace que empiece por https:// o http://."));
                 links.Focus();
                 return;
             }
@@ -266,7 +360,7 @@ namespace Brisa
                 Enqueue(item);
             }
             links.Clear();
-            if (tokens.Any(s => !IsUrl(s))) Notice("Se añadió lo válido y se omitió el texto que no era un enlace.");
+            if (tokens.Any(s => !IsUrl(s))) Notice(L.T("Se añadió lo válido y se omitió el texto que no era un enlace."));
             Dispatch();
         }
 
@@ -442,17 +536,17 @@ namespace Brisa
             string summary = "";
             if (working > 0)
             {
-                summary = downloads + "/" + ParallelLimit + " en curso";
-                if (waiting > 0) summary += "  ·  " + waiting + " en espera";
-                if (reading > 0) summary += "  ·  " + reading + " leyendo";
+                summary = L.T("{0}/{1} en curso", downloads, ParallelLimit);
+                if (waiting > 0) summary += "  ·  " + L.T("{0} en espera", waiting);
+                if (reading > 0) summary += "  ·  " + L.T("{0} leyendo", reading);
             }
             else if (items.Count > 0)
             {
                 int completed = items.Count(i => i.State == "Done");
                 int errors = items.Count(i => i.State == "Failed");
-                summary = completed + (completed == 1 ? " completada" : " completadas");
-                if (errors > 0) summary += "  ·  " + errors + (errors == 1 ? " error" : " errores");
-                else if (completed == 0) summary = "Canceladas";
+                summary = L.T(completed == 1 ? "{0} completada" : "{0} completadas", completed);
+                if (errors > 0) summary += "  ·  " + L.T(errors == 1 ? "{0} error" : "{0} errores", errors);
+                else if (completed == 0) summary = L.T("Canceladas");
             }
             Find<TextBlock>("Summary").Text = summary;
             Find<Button>("CancelAll").Visibility = working > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -464,9 +558,9 @@ namespace Brisa
         {
             int n = Tokens().Where(IsUrl).Distinct(StringComparer.Ordinal).Count();
             bool busy = active.Count + pending.Count + lookups.Count > 0;
-            Find<Button>("Download").IsEnabled = n > 0 && !closing;
-            Find<TextBlock>("ActionText").Text = busy ? (n > 1 ? "Añadir " + n + " a la cola" : "Añadir a la cola")
-                : (n > 1 ? "Descargar (" + n + ")" : "Descargar");
+            Find<Button>("Download").IsEnabled = n > 0 && !closing && toolsReady && !preparing;
+            Find<TextBlock>("ActionText").Text = busy ? (n > 1 ? L.T("Añadir {0} a la cola", n) : L.T("Añadir a la cola"))
+                : (n > 1 ? L.T("Descargar ({0})", n) : L.T("Descargar"));
         }
 
         private void LayoutCards()
@@ -478,10 +572,10 @@ namespace Brisa
 
         private void OnClosing(object sender, CancelEventArgs e)
         {
-            if (closing) { e.Cancel = active.Count != 0; return; }
+            if (preparing) { e.Cancel = true; return; } if (closing) { e.Cancel = active.Count != 0; return; }
             if (active.Count + pending.Count + lookups.Count > 0)
             {
-                if (MessageBox.Show(View, "¿Cancelar las descargas pendientes y cerrar Brisa?", "Brisa",
+                if (MessageBox.Show(View, L.T("¿Cancelar las descargas pendientes y cerrar Brisa?"), "Brisa",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 { e.Cancel = true; return; }
                 closing = true;

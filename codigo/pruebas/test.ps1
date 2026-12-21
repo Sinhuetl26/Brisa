@@ -5,13 +5,13 @@ $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $work = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('BrisaTest-' + [Guid]::NewGuid().ToString('N')))
 $exe = Join-Path $work.FullName 'BrisaTest.exe'
 $compile = @('/nologo', '/target:exe', '/platform:x64', '/main:Test', '/codepage:65001', "/out:$exe")
-foreach ($name in 'System','System.Core','System.Xml','System.Windows.Forms','System.Drawing','System.Xaml','System.Web.Extensions') {
+foreach ($name in 'System','System.Core','System.Xml','System.Windows.Forms','System.Drawing','System.Xaml','System.Web.Extensions','System.IO.Compression','System.IO.Compression.FileSystem') {
     $compile += "/reference:$framework\$name.dll"
 }
 foreach ($name in 'WindowsBase','PresentationCore','PresentationFramework') {
     $compile += "/reference:$framework\WPF\$name.dll"
 }
-foreach ($name in 'Main.xaml','Landscape.xaml','brisa.ico') {
+foreach ($name in 'Main.xaml','Landscape.xaml','brisa.ico','i18n.tsv') {
     $file = (Resolve-Path -LiteralPath (Join-Path $sourcePath $name)).Path
     $compile += "/resource:$file,$name"
 }

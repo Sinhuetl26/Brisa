@@ -22,7 +22,7 @@ namespace Brisa
         {
             foreach (string name in new[] { "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe" })
                 if (!File.Exists(Path.Combine(Tools, name)))
-                    return "Falta " + name + ". Ejecuta codigo\\preparar.ps1 para instalar las herramientas.";
+                    return L.T("Falta {0}.", name);
             return null;
         }
 
@@ -60,7 +60,7 @@ namespace Brisa
                 // --ignore-errors puede proporcionar una lista útil aunque falle una entrada.
                 if (json == null)
                     throw new InvalidOperationException(error == null && code == 0
-                        ? "No se pudo leer la lista. Comprueba que el enlace sea público." : Explain(error, code));
+                        ? L.T("No se pudo leer la lista. Comprueba que el enlace sea público.") : Explain(error, code));
                 return Playlist.Parse(json, token);
             }
             catch (Exception)
@@ -76,13 +76,13 @@ namespace Brisa
         {
             token.ThrowIfCancellationRequested();
             if (prefix != null && prefix.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                throw new ArgumentException("El prefijo del archivo contiene caracteres no válidos.");
+                throw new ArgumentException(L.T("El prefijo del archivo contiene caracteres no válidos."));
             string missing = MissingTools();
             if (missing != null) throw new InvalidOperationException(missing);
             Uri uri;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri) ||
                 (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-                throw new ArgumentException("Usa un enlace que empiece por https:// o http://.");
+                throw new ArgumentException(L.T("Usa un enlace que empiece por https:// o http://."));
 
             // Cada descarga, incluidas sus pistas y conversiones, tiene una carpeta privada.
             string folder = Path.GetFullPath(directory);
@@ -90,7 +90,7 @@ namespace Brisa
             string stage = Path.Combine(folder, ".brisa-" + id);
             string scratch = Path.Combine(AppFolder, "tmp-" + id);
             int titleLength = Math.Min(120, 200 - stage.Length);
-            if (titleLength < 8) throw new IOException("Elige una carpeta con una ruta más corta.");
+            if (titleLength < 8) throw new IOException(L.T("Elige una carpeta con una ruta más corta."));
             Directory.CreateDirectory(stage);
             try
             {
@@ -116,7 +116,7 @@ namespace Brisa
                     !String.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), stage, StringComparison.OrdinalIgnoreCase) ||
                     !String.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase) ||
                     !File.Exists(file))
-                    throw new IOException("yt-dlp no generó el archivo " + extension + " esperado.");
+                    throw new IOException(L.T("yt-dlp no generó el archivo {0} esperado.", extension));
                 return Publish(file, folder, prefix, token);
             }
             catch (Exception)
@@ -134,7 +134,8 @@ namespace Brisa
         private static List<string> BaseArguments()
         {
             return new List<string> {
-                YtDlp, "--ignore-config", "--no-plugin-dirs", "--js-runtimes", "node",
+                YtDlp, "--ignore-config", "--no-plugin-dirs", "--js-runtimes",
+                File.Exists(Bootstrap.Node) ? "node:" + Bootstrap.Node : "node",
                 "--ffmpeg-location", Tools, "--encoding", "utf-8", "--color", "never"
             };
         }
@@ -176,16 +177,16 @@ namespace Brisa
 
         private static string Explain(string detail, int code)
         {
-            if (String.IsNullOrEmpty(detail)) return "yt-dlp terminó con el código " + code + ". Revisa el enlace.";
-            if (detail.Contains("Unsupported URL")) return "Este enlace no es compatible con yt-dlp.";
+            if (String.IsNullOrEmpty(detail)) return L.T("yt-dlp terminó con el código {0}. Revisa el enlace.", code);
+            if (detail.Contains("Unsupported URL")) return L.T("Este enlace no es compatible con yt-dlp.");
             if (detail.Contains("playlist does not exist") || detail.Contains("playlist is private") ||
                 detail.Contains("playlist is unavailable"))
-                return "No se puede acceder a esta lista. Comprueba que exista y sea pública.";
+                return L.T("No se puede acceder a esta lista. Comprueba que exista y sea pública.");
             if (detail.Contains("Requested format is not available"))
-                return "No hay un formato compatible con esa calidad. Prueba otra resolución.";
-            if (detail.Contains("Private video")) return "El vídeo es privado.";
-            if (detail.Contains("Sign in")) return "El sitio pide iniciar sesión para acceder a este contenido.";
-            if (detail.Contains("HTTP Error 404")) return "No se encontró el contenido del enlace (404).";
+                return L.T("No hay un formato compatible con esa calidad. Prueba otra resolución.");
+            if (detail.Contains("Private video")) return L.T("El vídeo es privado.");
+            if (detail.Contains("Sign in")) return L.T("El sitio pide iniciar sesión para acceder a este contenido.");
+            if (detail.Contains("HTTP Error 404")) return L.T("No se encontró el contenido del enlace (404).");
             return detail;
         }
 

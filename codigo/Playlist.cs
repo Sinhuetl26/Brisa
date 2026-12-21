@@ -48,7 +48,7 @@ namespace Brisa
                 as IDictionary<string, object>;
             object raw;
             if (parsed == null || !parsed.TryGetValue("entries", out raw) || !(raw is IEnumerable) || raw is string)
-                throw new InvalidOperationException("No se encontraron pistas en el enlace de lista.");
+                throw new InvalidOperationException(L.T("No se encontraron pistas en el enlace de lista."));
             var list = new Playlist { Title = Value(parsed, "title") };
             foreach (object entry in (IEnumerable)raw)
             {
@@ -74,7 +74,7 @@ namespace Brisa
                 }
             }
             if (list.Links.Count == 0)
-                throw new InvalidOperationException("La lista no devolvió pistas accesibles.");
+                throw new InvalidOperationException(L.T("La lista no devolvió pistas accesibles."));
             return list;
         }
 
@@ -84,7 +84,7 @@ namespace Brisa
             foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
             name = "Lista - " + name.Trim();
             int available = Math.Min(56, 190 - Path.GetFullPath(parent).Length - 1 - 40 - 7);
-            if (available < 5) throw new IOException("Elige una carpeta de destino con una ruta más corta.");
+            if (available < 5) throw new IOException(L.T("Elige una carpeta de destino con una ruta más corta."));
             if (name.Length > available) name = name.Substring(0, available);
             name = name.TrimEnd('.', ' ');
             string candidate = Path.Combine(parent, name);

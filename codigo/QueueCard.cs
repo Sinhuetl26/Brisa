@@ -28,9 +28,9 @@ namespace Brisa
         }
         public string Header
         {
-            get { return !IsPlaylist && Tracks.Count == 1 ? Tracks[0].Title : Name; }
+            get { return !IsPlaylist && Tracks.Count == 1 ? Tracks[0].Title : (Tracks.Count == 1 && Tracks[0].InspectPlaylist ? L.T(Name) : Name); }
         }
-        public string Kind { get { return IsPlaylist ? "PLAYLIST" : "ENLACE"; } }
+        public string Kind { get { return IsPlaylist ? L.T("PLAYLIST") : L.T("ENLACE"); } }
         public string Summary
         {
             get
@@ -39,18 +39,18 @@ namespace Brisa
                 {
                     var first = Tracks.FirstOrDefault();
                     if (first == null) return "";
-                    return (first.InspectPlaylist && first.State == "Queued" ? "Esperando para identificar…" : first.Info)
+                    return (first.InspectPlaylist && first.State == "Queued" ? L.T("Esperando para identificar…") : first.Info)
                         + (String.IsNullOrEmpty(first.Percent) ? "" : " · " + first.Percent);
                 }
-                return Tracks.Count(i => i.State == "Done") + "/" + Tracks.Count + " listos"
-                    + Counter("Active", "en curso") + Counter("Queued", "en espera")
-                    + Counter("Failed", "con error") + Counter("Canceled", "cancelados");
+                return L.T("{0}/{1} listos", Tracks.Count(i => i.State == "Done"), Tracks.Count)
+                    + Counter("Active", "{0} en curso") + Counter("Queued", "{0} en espera")
+                    + Counter("Failed", "{0} con error") + Counter("Canceled", "{0} cancelados");
             }
         }
         private string Counter(string state, string label)
         {
             int count = Tracks.Count(i => i.State == state);
-            return count == 0 ? "" : " · " + count + " " + label;
+            return count == 0 ? "" : " · " + L.T(label, count);
         }
         public double Progress
         {
