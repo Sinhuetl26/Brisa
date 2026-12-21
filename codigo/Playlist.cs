@@ -13,6 +13,7 @@ namespace Brisa
     {
         public string Title;
         public readonly List<string> Links = new List<string>();
+        public readonly List<string> Titles = new List<string>();
 
         private static bool WebUri(string text, out Uri uri)
         {
@@ -56,13 +57,20 @@ namespace Brisa
                 if (item == null) continue;
                 Uri uri;
                 string url = Value(item, "webpage_url"), fallback = Value(item, "url");
-                if (WebUri(url, out uri) || WebUri(fallback, out uri)) list.Links.Add(uri.AbsoluteUri);
+                if (WebUri(url, out uri) || WebUri(fallback, out uri))
+                {
+                    list.Links.Add(uri.AbsoluteUri);
+                    list.Titles.Add(Value(item, "title"));
+                }
                 else
                 {
                     string id = Value(item, "id"), key = Value(item, "ie_key") ?? "";
                     if (key.Equals("Youtube", StringComparison.OrdinalIgnoreCase) && id != null &&
                         System.Text.RegularExpressions.Regex.IsMatch(id, @"^[A-Za-z0-9_-]{11}$"))
+                    {
                         list.Links.Add("https://www.youtube.com/watch?v=" + id);
+                        list.Titles.Add(Value(item, "title"));
+                    }
                 }
             }
             if (list.Links.Count == 0)

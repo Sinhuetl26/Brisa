@@ -16,6 +16,7 @@ public static class Test
     static string folder;
     static Window view;
     static ListBox queue;
+    static Brisa.MainWindow app;
     static int exitCode = 1;
     static string lastStatus;
 
@@ -25,7 +26,7 @@ public static class Test
         using (var watchdog = new System.Threading.Timer(delegate(object state) {
             Console.Error.WriteLine("TIMEOUT: el controlador WPF no responde.");
             Environment.Exit(124);
-        }, null, 210000, System.Threading.Timeout.Infinite))
+        }, null, 240000, System.Threading.Timeout.Infinite))
         {
             try
             {
@@ -67,7 +68,7 @@ public static class Test
 
     static Brisa.Item[] Items()
     {
-        return queue.Items.OfType<Brisa.Item>().ToArray();
+        return app.Snapshot();
     }
 
     static Brisa.Item[] Batch(params string[] urls)
@@ -217,7 +218,7 @@ public static class Test
         Click("ClearDone");
         var links = Find<TextBox>("Links");
         var parallel = Find<ComboBox>("Parallel");
-        parallel.SelectedIndex = 6;
+        parallel.SelectedIndex = 9;
         var urls = Enumerable.Range(1,6).Select(i=>BaseUrl + "Lenta.mp4?v=" + i).ToArray();
         links.Text = string.Join(Environment.NewLine,urls) + " " + urls[0];
         Click("Download");
@@ -225,9 +226,9 @@ public static class Test
         await Wait("progreso simultaneo",()=>Items().All(i=>i.Progress>2),22);
         Console.WriteLine("Progresos "+string.Join(", ",Items().Select(i=>i.Percent)));
         var target = Items()[0];
-        queue.ScrollIntoView(target);
+        queue.ScrollIntoView(target.Card);
         queue.UpdateLayout();
-        var button = RowAction(queue.ItemContainerGenerator.ContainerFromItem(target));
+        var button = RowAction(queue.ItemContainerGenerator.ContainerFromItem(target.Card));
         Check(button!=null,"Falta cancelar");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
         await Wait("cancelar una",()=>target.State=="Canceled",8);
@@ -244,14 +245,26 @@ public static class Test
         links.Text=BaseUrl+"Prueba.mp4?id=13";
         Click("Download");
         Check(Items()[1].State=="Queued","No se respeto la cola de 1");
-        await Wait("iniciar automaticamente el segundo lote",()=>Items().All(Finished),28);
+        await Wait("iniciar automaticamente la siguiente tarea",()=>Items().All(Finished),28);
         VerifyMedia(Items()[0],false);
         VerifyMedia(Items()[1],true);
-        Console.WriteLine("OK paralelismo, deduplicacion, cancelar uno y reintentar, lotes sucesivos");
+        Console.WriteLine("OK paralelismo, deduplicacion, cancelar uno y reintentar, cola continua");
+    }
+    static T Descendant<T>(DependencyObject obj, string name) where T : FrameworkElement
+    {
+        if (obj == null) return null;
+        var match = obj as T;
+        if (match != null && match.Name == name) return match;
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(obj); i++)
+        {
+            var child = Descendant<T>(System.Windows.Media.VisualTreeHelper.GetChild(obj, i), name);
+            if (child != null) return child;
+        }
+        return null;
     }
     static async Task PlaylistTest()
     {
-        Console.WriteLine("5. Playlist de 23 pistas, dos lotes y archivos numerados.");
+        Console.WriteLine("5. Mosaico: una lista larga y otra de 3 pistas, sin barreras de 20.");
         Click("ClearDone");
         Find<RadioButton>("Video").IsChecked = true;
         Find<ComboBox>("Parallel").SelectedIndex = 2;
@@ -259,37 +272,45 @@ public static class Test
         Click("Download");
         await Wait("expandir las 23 pistas", () => Items().Length == 23, 25);
         var tracks = Items().OrderBy(i => i.TrackIndex).ToArray();
+        Check(tracks[4].Title.Contains("Pista"), "No se conservó el título de la pista en espera.");
+        var card = app.CardsSnapshot().Single();
+        Check(card.IsPlaylist && card.Header.Contains("Album de prueba") && card.Tracks.Count == 23, "Tarjeta larga incorrecta.");
+        card.Expanded = true;
+        queue.UpdateLayout();
+        Check(Descendant<ListBox>(queue.ItemContainerGenerator.ContainerFromItem(card), "TrackList") != null,
+            "Al expandir no aparece la lista de pistas.");
+        Find<TextBox>("Links").Text = BaseUrl + "playlist/album.html?n=3";
+        Check(((TextBlock)view.FindName("ActionText")).Text.StartsWith("Añadir"), "Falta añadir durante descargas.");
+        Click("Download");
+        await Wait("mostrar dos listas distintas", () => app.CardsSnapshot().Length == 2 && Items().Length == 26, 25);
+        Check(app.CardsSnapshot()[1].Tracks.Count == 3, "Conteo de la segunda tarjeta incorrecto.");
         Check(tracks.Select(i => i.TrackIndex).SequenceEqual(Enumerable.Range(1, 23)), "Numeración incorrecta.");
         Check(tracks.Select(i => i.Folder).Distinct().Count() == 1 && tracks[0].Folder != folder,
             "No se creó una carpeta de álbum.");
-        Check(tracks.Take(20).All(i => i.BatchLabel == "Lote 1 de 2") &&
-              tracks.Skip(20).All(i => i.BatchLabel == "Lote 2 de 2"), "Grupos incorrectos.");
         Stopwatch elapsed = Stopwatch.StartNew();
-        bool second = false;
-        while (!tracks.All(Finished))
+        bool noBarrier = false;
+        while (!Items().All(Finished))
         {
-            Check(tracks.Count(i => i.State == "Active") <= 3, "Se excedió el máximo de tres.");
-            if (tracks.Skip(20).Any(i => i.State == "Active" || Finished(i)))
-            {
-                second = true;
-                Check(tracks.Take(20).All(Finished), "El segundo lote se adelantó.");
-            }
-            if (elapsed.Elapsed.TotalSeconds >= 100) throw new TimeoutException("No terminó la lista.");
-            await Task.Delay(15);
+            Check(Items().Count(i => i.State == "Active" && !i.InspectPlaylist) <= 3, "Se excedió el máximo de tres.");
+            if (tracks[0].State == "Active" && tracks.Skip(20).Any(i => i.State == "Active" || i.State == "Done"))
+                noBarrier = true;
+            if (elapsed.Elapsed.TotalSeconds >= 110) throw new TimeoutException("No terminaron las listas.");
+            await Task.Delay(20);
         }
-        Check(second && tracks.All(i => i.State == "Done"), "No terminaron las 23 pistas.");
+        Check(noBarrier && Items().All(i => i.State == "Done"), "Persistió una barrera de 20 o falló una pista.");
         foreach (var track in tracks)
             Check(Path.GetFileName(track.FilePath).StartsWith(track.Prefix, StringComparison.Ordinal),
                 "Faltó numeración de archivo.");
+        Check(card.Summary == "23/23 listos" && app.CardsSnapshot()[1].Summary == "3/3 listos", "Resumen por tarjeta incorrecto.");
         Check(Directory.GetFiles(tracks[0].Folder, "*.mp4").Length == 23, "Archivos de salida incorrectos.");
-        Console.WriteLine("OK 23 pistas: lotes 20 + 3, sin adelantarse, tres simultáneas, 23 nombres ordenados.");
+        Console.WriteLine("OK 23 y 3 pistas: una tarjeta por enlace, expansión, añadir en curso, sin barrera y límite global.");
     }
 
     static async void Run()
     {
         try
         {
-            var app = new Brisa.MainWindow(folder);
+            app = new Brisa.MainWindow(folder);
             view = app.View;
             view.WindowStartupLocation = WindowStartupLocation.Manual;
             view.Left = view.Top = -30000;
@@ -298,6 +319,9 @@ public static class Test
             view.Show();
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             queue = Find<ListBox>("QueueList");
+            Check(app.ParallelLimit == 10, "Equilibrado no tiene 10");
+            Find<ComboBox>("Parallel").SelectedIndex = 24;
+            Check(app.ParallelLimit == 25 && Find<ComboBox>("Parallel").Items.Count == 25, "Tope incorrecto");
             await RunTests(); await ParallelTest(); await PlaylistTest();
             Console.WriteLine("OK: todas las pruebas.");
             exitCode = 0;

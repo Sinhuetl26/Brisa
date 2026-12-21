@@ -5,13 +5,13 @@ $markup = @'
   <Rectangle RadiusX="18" RadiusY="18" Width="64" Height="64">
     <Rectangle.Fill>
       <LinearGradientBrush StartPoint="0,0" EndPoint="0.65,1">
-        <GradientStop Color="#12B699" Offset="0"/>
-        <GradientStop Color="#007675" Offset="1"/>
+        <GradientStop Color="#19A98F" Offset="0"/>
+        <GradientStop Color="#006B66" Offset="1"/>
       </LinearGradientBrush>
     </Rectangle.Fill>
   </Rectangle>
-  <Path Data="M32,14 L32,37 M21,27 L32,38 L43,27" Stroke="White" StrokeThickness="5.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-  <Path Data="M14,43 Q32,55 50,43" Stroke="#AAFFDE" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+  <Path Data="M32,15 V35 M23,27 L32,36 L41,27" Stroke="White" StrokeThickness="5.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+  <Path Data="M15,46 C23,39 30,50 39,45 Q43,43 49,43" Stroke="#AAFFDE" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
 </Canvas>
 '@
 $emblem = [Windows.Markup.XamlReader]::Parse($markup)

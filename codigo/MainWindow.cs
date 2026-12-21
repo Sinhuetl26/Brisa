@@ -21,11 +21,13 @@ namespace Brisa
 {
     internal sealed class MainWindow
     {
-        private static readonly int[] Limits = { 1, 2, 3, 4, 6, 8, 20 };
+        private static readonly int[] Limits = Enumerable.Range(1, 25).ToArray();
         private static readonly int[] Heights = { 0, 2160, 1440, 1080, 720, 480, 360 };
         private static readonly int[] Bitrates = { 320, 256, 192, 128 };
         private readonly ObservableCollection<Item> items = new ObservableCollection<Item>();
         private readonly LinkedList<Item> pending = new LinkedList<Item>();
+        private readonly LinkedList<Item> lookups = new LinkedList<Item>();
+        private readonly ObservableCollection<QueueCard> cards = new ObservableCollection<QueueCard>();
         private readonly HashSet<Item> active = new HashSet<Item>();
         private readonly DispatcherTimer pump = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         private readonly TextBox links;
@@ -91,12 +93,17 @@ namespace Brisa
             quality = Find<ComboBox>("Quality");
             audio = Find<RadioButton>("Audio");
             list = Find<ListBox>("QueueList");
-            list.ItemsSource = items;
+            list.ItemsSource = cards;
+            list.Tag = 680.0;
+            list.SizeChanged += delegate { LayoutCards(); };
+            parallel.ItemsSource = Limits.Select(n => n == 10 ? "Equilibrado · 10" :
+                n == 25 ? "Máximo · 25" : n + " en paralelo").ToArray();
+            parallel.SelectedIndex = 9;
             list.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnRowAction));
             if (testFolder == null)
             {
                 settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Brisa", "preferencias.txt");
+                    "Brisa", "preferencias-mosaico.txt");
                 folder = Folders.Downloads();
                 LoadSettings();
             }
@@ -141,12 +148,13 @@ namespace Brisa
             View.SizeChanged += delegate
             {
                 bool compact = View.ActualHeight < 712;
-                ((RowDefinition)View.FindName("HeaderRow")).Height = new GridLength(compact ? 94 : 132);
+                ((RowDefinition)View.FindName("HeaderRow")).Height = new GridLength(compact ? 74 : 88);
                 Find<Border>("EmptyIcon").Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-                links.Height = compact ? 58 : 76;
-                System.Windows.Shell.WindowChrome.GetWindowChrome(View).CaptionHeight = compact ? 82 : 104;
+                links.Height = compact ? 48 : 64;
+                System.Windows.Shell.WindowChrome.GetWindowChrome(View).CaptionHeight = compact ? 65 : 76;
             };
             View.Closing += OnClosing;
+            UpdateAction();
             Notice(Downloader.MissingTools());
         }
 
@@ -221,7 +229,7 @@ namespace Brisa
             int n = Tokens().Where(IsUrl).Distinct(StringComparer.Ordinal).Count();
             Find<TextBlock>("Placeholder").Visibility = links.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("ClearLinks").Visibility = links.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            Find<TextBlock>("ActionText").Text = n > 1 ? "Descargar (" + n + ")" : "Descargar";
+            UpdateAction();
             Find<TextBlock>("LinkCount").Text = n == 0 ? "" : n == 1 ? "1 detectado" : n + " detectados";
         }
 
@@ -248,69 +256,96 @@ namespace Brisa
             int q = (mp3 ? Bitrates : Heights)[quality.SelectedIndex];
             foreach (string url in urls)
             {
-                var item = new Item(url, folder, mp3, q) { InspectPlaylist = Downloader.ShouldInspect(url) };
+                bool inspect = Downloader.ShouldInspect(url);
+                var group = new QueueCard(url, inspect);
+                var item = new Item(url, folder, mp3, q) { InspectPlaylist = inspect, Card = group };
+                group.Tracks.Add(item);
+                group.Expanded = !inspect;
+                cards.Add(group);
                 items.Add(item);
-                pending.AddLast(item);
+                Enqueue(item);
             }
             links.Clear();
-            if (tokens.Any(s => !IsUrl(s))) Notice("Se añadieron los enlaces válidos. Se omitió el texto que no era un enlace.");
+            if (tokens.Any(s => !IsUrl(s))) Notice("Se añadió lo válido y se omitió el texto que no era un enlace.");
             Dispatch();
-            list.ScrollIntoView(items[items.Count - urls.Length]);
         }
+
+        private void Enqueue(Item item)
+        {
+            item.Enqueue();
+            if (item.InspectPlaylist)
+            {
+                item.Card.Name = "Identificando lista…";
+                lookups.AddLast(item);
+            }
+            else pending.AddLast(item);
+            item.Card.Refresh();
+        }
+
+        internal Item[] Snapshot() { return items.ToArray(); }
+        internal QueueCard[] CardsSnapshot() { return cards.ToArray(); }
+        internal int ParallelLimit { get { return parallel.SelectedIndex < 0 ? 10 : Limits[parallel.SelectedIndex]; } }
 
         private void Dispatch()
         {
-            int index = parallel.SelectedIndex;
-            if (closing || index < 0) return;
-            int limit = Limits[index];
-            int burst = 4;
-            while (pending.Count > 0 && active.Count < limit && burst-- > 0)
+            if (closing) return;
+            int lookupCount = active.Count(i => i.InspectPlaylist);
+            while (lookups.Count > 0 && lookupCount < 2)
             {
-                Item item = pending.First.Value;
-                if (!CanStart(item)) break;
-                pending.RemoveFirst();
+                var item = lookups.First.Value;
+                lookups.RemoveFirst();
                 active.Add(item);
+                lookupCount++;
                 Run(item);
             }
-            pump.IsEnabled = pending.Count > 0 && active.Count < limit && CanStart(pending.First.Value);
+            int downloads = active.Count - lookupCount;
+            int burst = 5;
+            int limit = ParallelLimit;
+            while (pending.Count > 0 && downloads < limit && burst-- > 0)
+            {
+                var item = pending.First.Value;
+                pending.RemoveFirst();
+                active.Add(item);
+                downloads++;
+                Run(item);
+            }
+            pump.IsEnabled = pending.Count > 0 && downloads < limit;
             UpdateQueue();
-        }
-
-        private bool CanStart(Item item)
-        {
-            if (active.Count == 0) return true;
-            if (item.InspectPlaylist || active.Any(a => a.InspectPlaylist)) return false;
-            return active.All(a => Object.ReferenceEquals(a.Batch, item.Batch));
         }
 
         private void ExpandPlaylist(Item marker, Playlist playlist)
         {
             string destination = playlist.CreateFolder(marker.Folder);
             int width = Math.Max(2, playlist.Links.Count.ToString(CultureInfo.InvariantCulture).Length);
-            string title = String.IsNullOrWhiteSpace(playlist.Title) ? "Playlist" : playlist.Title;
-            int index = items.IndexOf(marker);
+            var group = marker.Card;
+            group.Name = String.IsNullOrWhiteSpace(playlist.Title) ? "Playlist" : playlist.Title;
             var tracks = new List<Item>();
-            object batch = null;
-            int batches = (playlist.Links.Count + 19) / 20;
             for (int i = 0; i < playlist.Links.Count; i++)
             {
-                if (i % 20 == 0) batch = new object();
                 var track = new Item(playlist.Links[i], destination, marker.Audio, marker.Quality);
+                track.SetPreviewTitle(playlist.Titles[i]);
                 track.TrackIndex = i + 1;
                 track.Prefix = track.TrackIndex.ToString("D" + width, CultureInfo.InvariantCulture) + " - ";
-                track.Batch = batch;
-                track.BatchLabel = "Lote " + (i / 20 + 1) + " de " + batches;
-                track.AlbumTitle = title;
+                track.Card = group;
                 tracks.Add(track);
             }
+            // Keep the same card and user expansion state as the metadata arrives.
+            int index = items.IndexOf(marker);
             items.RemoveAt(index);
-            for (int i = tracks.Count - 1; i >= 0; i--) pending.AddFirst(tracks[i]);
-            foreach (var track in tracks) items.Insert(index++, track);
+            group.Tracks.Remove(marker);
+            foreach (var track in tracks)
+            {
+                items.Insert(index++, track);
+                group.Tracks.Add(track);
+                pending.AddLast(track);
+            }
+            group.Refresh();
         }
 
         private async void Run(Item item)
         {
             item.Start();
+            item.Card.Refresh();
             var cancel = item.Stop;
             string path = null, error = null;
             try
@@ -326,7 +361,7 @@ namespace Brisa
                 {
                     Action<string> onLine = line => View.Dispatcher.BeginInvoke(new Action(delegate
                     {
-                        if (item.Stop == cancel) item.Report(line);
+                        if (item.Stop == cancel) { item.Report(line); if (!item.Card.IsPlaylist) item.Card.Refresh(); }
                     }));
                     path = await Task.Factory.StartNew(
                         () => new Downloader().Run(item.Url, item.Folder, item.Audio, item.Quality, onLine, cancel.Token, item.Prefix),
@@ -336,6 +371,8 @@ namespace Brisa
             catch (OperationCanceledException) { }
             catch (Exception e) { error = e.Message; }
             item.End(path, error);
+            if (item.InspectPlaylist && item.State == "Failed") item.Card.Name = "No se pudo leer la lista";
+            item.Card.Refresh();
             active.Remove(item);
             if (!closing) Dispatch();
             else if (active.Count == 0) View.Close();
@@ -344,51 +381,70 @@ namespace Brisa
         private void OnRowAction(object sender, RoutedEventArgs e)
         {
             var button = e.OriginalSource as Button;
-            var item = button == null ? null : button.DataContext as Item;
+            if (button == null) return;
+            var group = button.DataContext as QueueCard;
+            if (group != null && (button.Name == "CancelCard" || button.Name == "RetryCard"))
+            {
+                e.Handled = true;
+                foreach (var track in group.Tracks.ToArray())
+                    if (button.Name == "CancelCard") CancelItem(track);
+                    else if (track.State == "Canceled" || track.State == "Failed") Enqueue(track);
+                Dispatch();
+                return;
+            }
+            var item = button.DataContext as Item;
             if (item == null) return;
+            e.Handled = true;
             if (item.State == "Done") Explore(item.FilePath, true);
-            else if (item.Finished)
-            {
-                item.Enqueue();
-                pending.AddLast(item);
-            }
-            else
-            {
-                if (item.State == "Queued") pending.Remove(item);
-                item.Cancel();
-            }
+            else if (item.Finished) Enqueue(item);
+            else CancelItem(item);
             Dispatch();
+        }
+
+        private void CancelItem(Item item)
+        {
+            if (item.Finished) return;
+            if (item.State == "Queued")
+            {
+                if (item.InspectPlaylist) lookups.Remove(item);
+                else pending.Remove(item);
+            }
+            item.Cancel();
+            if (item.InspectPlaylist) item.Card.Name = "Lista cancelada";
+            item.Card.Refresh();
         }
 
         private void CancelAll()
         {
             pump.Stop();
-            foreach (var item in pending) item.Cancel();
-            pending.Clear();
-            foreach (var item in active.ToArray()) item.Cancel();
+            foreach (var item in pending.Concat(lookups).Concat(active).ToArray()) CancelItem(item);
             UpdateQueue();
         }
 
         private void ClearDone()
         {
-            if (active.Count + pending.Count == 0) items.Clear();
-            else
-                for (int i = items.Count - 1; i >= 0; i--)
-                    if (items[i].Finished) items.RemoveAt(i);
+            foreach (var group in cards.Where(c => c.Tracks.All(i => i.Finished)).ToArray())
+            {
+                foreach (var item in group.Tracks) items.Remove(item);
+                cards.Remove(group);
+            }
             UpdateQueue();
         }
 
         private void UpdateQueue()
         {
-            int working = pending.Count + active.Count;
-            list.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Find<StackPanel>("Empty").Visibility = items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            Find<TextBlock>("Count").Text = items.Count.ToString();
+            int waiting = pending.Count + lookups.Count;
+            int working = waiting + active.Count;
+            list.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Find<StackPanel>("Empty").Visibility = cards.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            Find<TextBlock>("Count").Text = cards.Count.ToString();
+            int downloads = active.Count(i => !i.InspectPlaylist), reading = active.Count - downloads;
             string summary = "";
             if (working > 0)
             {
-                summary = active.Count + " en curso";
-                if (pending.Count > 0) summary += "  ·  " + pending.Count + " en espera";
+                summary = downloads + "/" + ParallelLimit + " en curso";
+                if (waiting > 0) summary += "  ·  " + waiting + " en espera";
+                if (reading > 0) summary += "  ·  " + reading + " leyendo";
             }
             else if (items.Count > 0)
             {
@@ -398,21 +454,32 @@ namespace Brisa
                 if (errors > 0) summary += "  ·  " + errors + (errors == 1 ? " error" : " errores");
                 else if (completed == 0) summary = "Canceladas";
             }
-            Item current = active.FirstOrDefault(i => i.Batch != null);
-            Find<Border>("AlbumBar").Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
-            Find<TextBlock>("AlbumLabel").Text = current == null ? "" : current.AlbumTitle;
-            Find<TextBlock>("BatchLabel").Text = current == null ? "" : current.BatchLabel;
-            if (active.Any(i => i.InspectPlaylist)) summary = "Leyendo lista…  ·  " + summary;
-
             Find<TextBlock>("Summary").Text = summary;
             Find<Button>("CancelAll").Visibility = working > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Find<Button>("ClearDone").Visibility = items.Count > working ? Visibility.Visible : Visibility.Collapsed;
+            Find<Button>("ClearDone").Visibility = cards.Any(c => c.Tracks.All(i => i.Finished)) ? Visibility.Visible : Visibility.Collapsed;
+            UpdateAction();
+        }
+
+        private void UpdateAction()
+        {
+            int n = Tokens().Where(IsUrl).Distinct(StringComparer.Ordinal).Count();
+            bool busy = active.Count + pending.Count + lookups.Count > 0;
+            Find<Button>("Download").IsEnabled = n > 0 && !closing;
+            Find<TextBlock>("ActionText").Text = busy ? (n > 1 ? "Añadir " + n + " a la cola" : "Añadir a la cola")
+                : (n > 1 ? "Descargar (" + n + ")" : "Descargar");
+        }
+
+        private void LayoutCards()
+        {
+            double available = Math.Max(280, list.ActualWidth - 22);
+            int columns = available >= 920 ? 2 : 1;
+            list.Tag = Math.Floor(available / columns);
         }
 
         private void OnClosing(object sender, CancelEventArgs e)
         {
             if (closing) { e.Cancel = active.Count != 0; return; }
-            if (active.Count + pending.Count > 0)
+            if (active.Count + pending.Count + lookups.Count > 0)
             {
                 if (MessageBox.Show(View, "¿Cancelar las descargas pendientes y cerrar Brisa?", "Brisa",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -429,12 +496,14 @@ namespace Brisa
         {
             try
             {
-                if (!File.Exists(settings)) return;
-                string[] saved = File.ReadAllLines(settings);
+                string file = File.Exists(settings) ? settings :
+                    Path.Combine(Path.GetDirectoryName(settings), "preferencias.txt");
+                if (!File.Exists(file)) return;
+                string[] saved = File.ReadAllLines(file);
                 if (saved.Length != 5) return;
                 if (Directory.Exists(saved[0]) && Path.IsPathRooted(saved[0])) folder = saved[0];
                 int i;
-                if (Int32.TryParse(saved[1], out i) && i >= 0 && i < Limits.Length) parallel.SelectedIndex = i;
+                if (file == settings && Int32.TryParse(saved[1], out i) && i >= 0 && i < Limits.Length) parallel.SelectedIndex = i;
                 if (Int32.TryParse(saved[2], out i) && i >= 0 && i < Heights.Length) videoIndex = i;
                 if (Int32.TryParse(saved[3], out i) && i >= 0 && i < Bitrates.Length) audioIndex = i;
                 audio.IsChecked = saved[4] == "MP3";

@@ -16,9 +16,7 @@ namespace Brisa
         public bool InspectPlaylist { get; set; }
         public int TrackIndex { get; set; }
         public string Prefix { get; set; }
-        public object Batch { get; set; }
-        public string AlbumTitle { get; set; }
-        public string BatchLabel { get; set; }
+        public QueueCard Card { get; set; }
         public string Folder { get; private set; }
         public bool Audio { get; private set; }
         public int Quality { get; private set; }
@@ -38,6 +36,11 @@ namespace Brisa
             Audio = audio;
             Quality = quality;
             Enqueue();
+        }
+
+        public void SetPreviewTitle(string title)
+        {
+            if (!String.IsNullOrWhiteSpace(title)) Title = title.Trim();
         }
 
         private void Refresh()

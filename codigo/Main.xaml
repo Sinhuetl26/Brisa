@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterScreen" Background="White" Foreground="#182F3A"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <shell:WindowChrome.WindowChrome>
-    <shell:WindowChrome CaptionHeight="104" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    <shell:WindowChrome CaptionHeight="76" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
   </shell:WindowChrome.WindowChrome>
   <Window.Resources>
     <SolidColorBrush x:Key="Ink" Color="#182F3A"/>
@@ -157,161 +157,8 @@
         </Setter.Value>
       </Setter>
     </Style>
-  </Window.Resources>
-  <Grid Background="White">
-    <Grid.RowDefinitions>
-      <RowDefinition x:Name="HeaderRow" Height="132"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="*"/>
-    </Grid.RowDefinitions>
-    <Grid Background="#E5F6F2" ClipToBounds="True">
-      <Grid x:Name="Scenery" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="-150,0,0,0"/>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="32,0,0,0">
-        <Image x:Name="Logo" Height="52" Width="52" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <StackPanel Margin="14,0,0,3">
-          <TextBlock Text="Brisa" FontSize="32" FontWeight="Bold" Foreground="#103E42"/>
-          <TextBlock Text="Descargas con yt-dlp" Foreground="#3B6869" Margin="1,-1,0,0"/>
-        </StackPanel>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,6,6,0" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-        <Button x:Name="Minimize" Style="{StaticResource WindowButton}" Content="&#xE921;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar"/>
-        <Button x:Name="Maximize" Style="{StaticResource WindowButton}" Content="&#xE922;" ToolTip="Maximizar" AutomationProperties.Name="Maximizar"/>
-        <Button x:Name="Exit" Style="{StaticResource WindowButton}" Content="&#xE8BB;" ToolTip="Cerrar" AutomationProperties.Name="Cerrar"/>
-      </StackPanel>
-    </Grid>
-    <StackPanel Grid.Row="1" Margin="32,19,32,26">
-      <DockPanel Margin="0,0,0,8">
-        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-          <Button x:Name="ClearLinks" Visibility="Collapsed" Content="Limpiar" Margin="0,0,6,0" Foreground="{StaticResource Muted}"/>
-          <Button x:Name="Paste" Background="#E6F6F2" ToolTip="Añadir enlaces del portapapeles">
-            <StackPanel Orientation="Horizontal">
-              <Viewbox Width="17" Height="17" Margin="0,0,6,0"><Path Style="{StaticResource Glyph}" Data="M8,5 H6 Q4,5 4,7 V20 Q4,22 6,22 H18 Q20,22 20,20 V7 Q20,5 18,5 H16 M9,2 H15 Q16,2 16,3 V7 H8 V3 Q8,2 9,2Z M9,12 H15 M9,16 H13"/></Viewbox>
-              <TextBlock Text="Pegar" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Button>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Enlaces y playlists" Style="{StaticResource Label}" FontSize="16"/>
-          <TextBlock x:Name="LinkCount" Foreground="{StaticResource Muted}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13"/>
-        </StackPanel>
-      </DockPanel>
-      <Border x:Name="InputFrame" BorderThickness="1" CornerRadius="10" Background="#FCFDFD" BorderBrush="{StaticResource Line}">
-        <Grid Margin="14,11,6,11">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Viewbox Width="19" Height="19" VerticalAlignment="Top" Margin="0,2,11,0">
-            <Path Style="{StaticResource Glyph}" Stroke="#71858D" Data="M9,15 L15,9 M10,6 L12,4 A5.65,5.65 0 0 1 20,12 L17,15 M14,18 L12,20 A5.65,5.65 0 0 1 4,12 L7,9"/>
-          </Viewbox>
-          <TextBox x:Name="Links" Grid.Column="1" AcceptsReturn="True" AcceptsTab="False" Background="Transparent" Foreground="{StaticResource Ink}"
-                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Height="76" TextWrapping="Wrap"
-                   BorderThickness="0" Padding="0" SelectionBrush="#48BCAE" CaretBrush="{StaticResource Teal}" AutomationProperties.Name="Enlaces"/>
-          <TextBlock x:Name="Placeholder" Grid.Column="1" Margin="2,1,0,0" Text="Pega enlaces de vídeos, álbumes o playlists, uno por línea" Foreground="#73868E" IsHitTestVisible="False"/>
-        </Grid>
-      </Border>
-      <TextBlock x:Name="Notice" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#AC481F" Margin="0,6,0,0" FontSize="13"/>
-      <Grid Margin="0,19,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="1.58*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="1.14*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="0.86*"/>
-        </Grid.ColumnDefinitions>
-        <StackPanel>
-          <TextBlock Style="{StaticResource Label}" Text="Formato" Margin="0,0,0,8"/>
-          <Border Background="#EFF3F5" Height="46" CornerRadius="9" Padding="3">
-            <UniformGrid Rows="1">
-              <RadioButton x:Name="Video" GroupName="Format" IsChecked="True" AutomationProperties.Name="Vídeo MP4">
-                <StackPanel Orientation="Horizontal">
-                  <Viewbox Width="19" Height="19" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Play}"/></Viewbox>
-                  <TextBlock Text="Vídeo MP4" VerticalAlignment="Center"/>
-                </StackPanel>
-              </RadioButton>
-              <RadioButton x:Name="Audio" GroupName="Format" AutomationProperties.Name="Audio MP3">
-                <StackPanel Orientation="Horizontal">
-                  <Viewbox Width="18" Height="18" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Music}"/></Viewbox>
-                  <TextBlock Text="Audio MP3" VerticalAlignment="Center"/>
-                </StackPanel>
-              </RadioButton>
-            </UniformGrid>
-          </Border>
-        </StackPanel>
-        <StackPanel Grid.Column="2">
-          <TextBlock Style="{StaticResource Label}" Text="Calidad" Margin="0,0,0,8"/>
-          <ComboBox x:Name="Quality" AutomationProperties.Name="Calidad"/>
-        </StackPanel>
-        <StackPanel Grid.Column="4">
-          <TextBlock Style="{StaticResource Label}" Text="En paralelo" Margin="0,0,0,8"/>
-          <ComboBox x:Name="Parallel" SelectedIndex="6" AutomationProperties.Name="Descargas en paralelo" ToolTip="Cada lote de la playlist tiene hasta 20 pistas. Puedes reducir cuántas se descargan al mismo tiempo.">
-            <ComboBoxItem>1 a la vez</ComboBoxItem><ComboBoxItem>2 a la vez</ComboBoxItem>
-            <ComboBoxItem>3 a la vez</ComboBoxItem><ComboBoxItem>4 a la vez</ComboBoxItem>
-            <ComboBoxItem>6 a la vez</ComboBoxItem><ComboBoxItem>8 a la vez</ComboBoxItem>
-            <ComboBoxItem>Lotes de 20</ComboBoxItem>
-          </ComboBox>
-        </StackPanel>
-      </Grid>
-      <Grid Margin="0,24,0,0">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="204"/></Grid.ColumnDefinitions>
-        <Border BorderThickness="1" CornerRadius="10" BorderBrush="{StaticResource Line}" Padding="14,0,6,0">
-          <DockPanel>
-            <Button x:Name="Choose" DockPanel.Dock="Right" Content="Cambiar" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="Elegir la carpeta de destino"/>
-            <Viewbox Width="20" Height="20" Margin="0,0,11,0"><Path Style="{StaticResource Glyph}" Stroke="#5D7580" Data="{StaticResource Folder}"/></Viewbox>
-            <TextBlock x:Name="Destination" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="#364E5A"/>
-          </DockPanel>
-        </Border>
-        <Button Grid.Column="2" x:Name="Download" IsDefault="True" Height="50" FontSize="15" ToolTip="Descargar todos los enlaces (Ctrl+Intro)">
-          <StackPanel Orientation="Horizontal">
-            <Viewbox Width="20" Height="20" Margin="0,0,9,0"><Path Style="{StaticResource Glyph}" Stroke="White" StrokeThickness="2.1" Data="M12,2 V15 M6.5,10 L12,15.5 17.5,10 M3,16 V19 Q3,21 5,21 H19 Q21,21 21,19 V16"/></Viewbox>
-            <TextBlock x:Name="ActionText" Text="Descargar" Foreground="White" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-      </Grid>
-    </StackPanel>
-    <Border Grid.Row="2" Background="#F5F8F9" BorderBrush="#E2EAED" BorderThickness="0,1,0,0" Padding="32,15,32,15">
-      <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <DockPanel Margin="0,0,-9,9">
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-            <Button x:Name="CancelAll" Content="Cancelar todo" Foreground="#AE4D30" Visibility="Collapsed" ToolTip="Detener las descargas activas y en espera"/>
-            <Button x:Name="ClearDone" Content="Limpiar lista" Visibility="Collapsed" Foreground="{StaticResource Muted}" ToolTip="Quitar las filas terminadas sin borrar archivos"/>
-            <Button x:Name="OpenFolder" ToolTip="Abrir la carpeta de destino">
-              <StackPanel Orientation="Horizontal">
-                <Viewbox Width="17" Height="17" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Folder}"/></Viewbox>
-                <TextBlock Text="Abrir carpeta" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Style="{StaticResource Label}" Text="Descargas" FontSize="17"/>
-            <Border Background="#DFE9EB" Margin="9,0,0,0" CornerRadius="10" Padding="8,2">
-              <TextBlock x:Name="Count" Text="0" FontWeight="SemiBold" Foreground="#45616B" FontSize="12"/>
-            </Border>
-            <TextBlock x:Name="Summary" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
-          </StackPanel>
-        </DockPanel>
-        <Border Grid.Row="1" x:Name="AlbumBar" Background="#E0F1EF" CornerRadius="8" Padding="12,7" Margin="0,0,0,8" Visibility="Collapsed">
-          <DockPanel>
-            <TextBlock x:Name="BatchLabel" Foreground="{StaticResource Teal}" FontWeight="SemiBold" FontSize="13" DockPanel.Dock="Right" Margin="14,0,0,0"/>
-            <Viewbox Width="17" Height="17" Margin="0,0,8,0">
-              <Path Style="{StaticResource Glyph}" Stroke="#0C7D73" Data="M3,5 H21 M3,11 H12 M3,17 H9 M16,11 L22,15 L16,19 Z"/>
-            </Viewbox>
-            <TextBlock x:Name="AlbumLabel" Foreground="#195953" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
-          </DockPanel>
-        </Border>
-        <StackPanel Grid.Row="2" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,8">
-          <Border x:Name="EmptyIcon" Background="#E0F1EF" CornerRadius="28" Width="56" Height="56">
-            <Viewbox Width="28" Height="28"><Path Style="{StaticResource Glyph}" Stroke="#138477" StrokeThickness="1.6"
-              Data="M5,7 L2,14 V19 Q2,21 4,21 H20 Q22,21 22,19 V14 L19,7 M2,14 H7 L9,17 H15 L17,14 H22 M12,2 V12 M8,8 L12,12 16,8"/></Viewbox>
-          </Border>
-          <TextBlock Text="Aún no hay descargas" Foreground="#294751" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center" Margin="0,12,0,4"/>
-          <TextBlock Text="Aquí verás el progreso de cada archivo." Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
-        </StackPanel>
-        <ListBox Grid.Row="2" x:Name="QueueList" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling">
-          <ListBox.ItemContainerStyle>
-            <Style TargetType="ListBoxItem">
-              <Setter Property="Focusable" Value="False"/>
-              <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
-            </Style>
-          </ListBox.ItemContainerStyle>
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <Border Background="White" Margin="0,0,0,8" BorderThickness="1" BorderBrush="#DFE8EB" CornerRadius="10" Padding="14,10,10,10">
+<DataTemplate x:Key="TrackTemplate">
+              <Border Background="#F7FAFA" Margin="0,0,0,5" BorderThickness="1" BorderBrush="#DFE8EB" CornerRadius="10" Padding="9,7">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <Border x:Name="MediaTile" Background="#E5F5F1" Width="39" Height="39" CornerRadius="9" Margin="0,0,13,0">
@@ -355,6 +202,185 @@
                   <Setter TargetName="Action" Property="AutomationProperties.Name" Value="Reintentar"/>
                 </DataTrigger>
               </DataTemplate.Triggers>
+            </DataTemplate>
+  </Window.Resources>
+  <Grid Background="White">
+    <Grid.RowDefinitions>
+      <RowDefinition x:Name="HeaderRow" Height="88"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <Grid Background="#E5F6F2" ClipToBounds="True">
+      <Grid x:Name="Scenery" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="-150,0,0,0" Opacity="0.55"/>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="32,0,0,0">
+        <Image x:Name="Logo" Height="42" Width="42" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <StackPanel Margin="14,0,0,3">
+          <TextBlock Text="Brisa" FontSize="30" FontWeight="Bold" Foreground="#103E42"/>
+          <TextBlock Text="Descargas para Windows" Foreground="#3B6869" Margin="1,-1,0,0"/>
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,6,6,0" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+        <Button x:Name="Minimize" Style="{StaticResource WindowButton}" Content="&#xE921;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar"/>
+        <Button x:Name="Maximize" Style="{StaticResource WindowButton}" Content="&#xE922;" ToolTip="Maximizar" AutomationProperties.Name="Maximizar"/>
+        <Button x:Name="Exit" Style="{StaticResource WindowButton}" Content="&#xE8BB;" ToolTip="Cerrar" AutomationProperties.Name="Cerrar"/>
+      </StackPanel>
+    </Grid>
+    <StackPanel Grid.Row="1" Margin="26,13,26,16">
+      <DockPanel Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+          <Button x:Name="ClearLinks" Visibility="Collapsed" Content="Limpiar" Margin="0,0,6,0" Foreground="{StaticResource Muted}"/>
+          <Button x:Name="Paste" Background="#E6F6F2" ToolTip="Añadir enlaces del portapapeles">
+            <StackPanel Orientation="Horizontal">
+              <Viewbox Width="17" Height="17" Margin="0,0,6,0"><Path Style="{StaticResource Glyph}" Data="M8,5 H6 Q4,5 4,7 V20 Q4,22 6,22 H18 Q20,22 20,20 V7 Q20,5 18,5 H16 M9,2 H15 Q16,2 16,3 V7 H8 V3 Q8,2 9,2Z M9,12 H15 M9,16 H13"/></Viewbox>
+              <TextBlock Text="Pegar" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Añadir enlaces" Style="{StaticResource Label}" FontSize="16"/>
+          <TextBlock x:Name="LinkCount" Foreground="{StaticResource Muted}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13"/>
+        </StackPanel>
+      </DockPanel>
+      <Border x:Name="InputFrame" BorderThickness="1" CornerRadius="10" Background="#FCFDFD" BorderBrush="{StaticResource Line}">
+        <Grid Margin="14,11,6,11">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Viewbox Width="19" Height="19" VerticalAlignment="Top" Margin="0,2,11,0">
+            <Path Style="{StaticResource Glyph}" Stroke="#71858D" Data="M9,15 L15,9 M10,6 L12,4 A5.65,5.65 0 0 1 20,12 L17,15 M14,18 L12,20 A5.65,5.65 0 0 1 4,12 L7,9"/>
+          </Viewbox>
+          <TextBox x:Name="Links" Grid.Column="1" AcceptsReturn="True" AcceptsTab="False" Background="Transparent" Foreground="{StaticResource Ink}"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Height="64" TextWrapping="Wrap"
+                   BorderThickness="0" Padding="0" SelectionBrush="#48BCAE" CaretBrush="{StaticResource Teal}" AutomationProperties.Name="Enlaces"/>
+          <TextBlock x:Name="Placeholder" Grid.Column="1" Margin="2,1,0,0" Text="Pega enlaces de vídeos, álbumes o playlists, uno por línea" Foreground="#73868E" IsHitTestVisible="False"/>
+        </Grid>
+      </Border>
+      <TextBlock x:Name="Notice" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#AC481F" Margin="0,6,0,0" FontSize="13"/>
+      <Grid Margin="0,12,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1.58*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="1.14*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="0.86*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource Label}" Text="Formato" Margin="0,0,0,8"/>
+          <Border Background="#EFF3F5" Height="46" CornerRadius="9" Padding="3">
+            <UniformGrid Rows="1">
+              <RadioButton x:Name="Video" GroupName="Format" IsChecked="True" AutomationProperties.Name="Vídeo MP4">
+                <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="19" Height="19" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Play}"/></Viewbox>
+                  <TextBlock Text="Vídeo MP4" VerticalAlignment="Center"/>
+                </StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="Audio" GroupName="Format" AutomationProperties.Name="Audio MP3">
+                <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Music}"/></Viewbox>
+                  <TextBlock Text="Audio MP3" VerticalAlignment="Center"/>
+                </StackPanel>
+              </RadioButton>
+            </UniformGrid>
+          </Border>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Style="{StaticResource Label}" Text="Calidad" Margin="0,0,0,8"/>
+          <ComboBox x:Name="Quality" AutomationProperties.Name="Calidad"/>
+        </StackPanel>
+        <StackPanel Grid.Column="4">
+          <TextBlock Style="{StaticResource Label}" Text="Procesamiento" Margin="0,0,0,8"/>
+          <ComboBox x:Name="Parallel" AutomationProperties.Name="Descargas simultáneas" ToolTip="Máximo de descargas activas entre todos los enlaces. Equilibrado: 10; máximo: 25."/>
+        </StackPanel>
+      </Grid>
+      <Grid Margin="0,14,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="204"/></Grid.ColumnDefinitions>
+        <Border BorderThickness="1" CornerRadius="10" BorderBrush="{StaticResource Line}" Padding="14,0,6,0">
+          <DockPanel>
+            <Button x:Name="Choose" DockPanel.Dock="Right" Content="Cambiar" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="Elegir la carpeta de destino"/>
+            <Viewbox Width="20" Height="20" Margin="0,0,11,0"><Path Style="{StaticResource Glyph}" Stroke="#5D7580" Data="{StaticResource Folder}"/></Viewbox>
+            <TextBlock x:Name="Destination" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="#364E5A"/>
+          </DockPanel>
+        </Border>
+        <Button Grid.Column="2" x:Name="Download" IsDefault="True" Height="50" FontSize="15" ToolTip="Descargar todos los enlaces (Ctrl+Intro)">
+          <StackPanel Orientation="Horizontal">
+            <Viewbox Width="20" Height="20" Margin="0,0,9,0"><Path Style="{StaticResource Glyph}" Stroke="White" StrokeThickness="2.1" Data="M12,2 V15 M6.5,10 L12,15.5 17.5,10 M3,16 V19 Q3,21 5,21 H19 Q21,21 21,19 V16"/></Viewbox>
+            <TextBlock x:Name="ActionText" Text="Descargar" Foreground="White" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </StackPanel>
+    <Border Grid.Row="2" Background="#F5F8F9" BorderBrush="#E2EAED" BorderThickness="0,1,0,0" Padding="26,13,26,13">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,-9,9">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="CancelAll" Content="Cancelar todo" Foreground="#AE4D30" Visibility="Collapsed" ToolTip="Detener las descargas activas y en espera"/>
+            <Button x:Name="ClearDone" Content="Quitar terminadas" Visibility="Collapsed" Foreground="{StaticResource Muted}" ToolTip="Quitar las filas terminadas sin borrar archivos"/>
+            <Button x:Name="OpenFolder" ToolTip="Abrir la carpeta de destino">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="17" Height="17" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Folder}"/></Viewbox>
+                <TextBlock Text="Abrir carpeta" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Style="{StaticResource Label}" Text="Cola" FontSize="17"/>
+            <Border Background="#DFE9EB" Margin="9,0,0,0" CornerRadius="10" Padding="8,2">
+              <TextBlock x:Name="Count" Text="0" FontWeight="SemiBold" Foreground="#45616B" FontSize="12"/>
+            </Border>
+            <TextBlock x:Name="Summary" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
+          </StackPanel>
+        </DockPanel>
+
+        <StackPanel Grid.Row="1" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,8">
+          <Border x:Name="EmptyIcon" Background="#E0F1EF" CornerRadius="28" Width="56" Height="56">
+            <Viewbox Width="28" Height="28"><Path Style="{StaticResource Glyph}" Stroke="#138477" StrokeThickness="1.6"
+              Data="M5,7 L2,14 V19 Q2,21 4,21 H20 Q22,21 22,19 V14 L19,7 M2,14 H7 L9,17 H15 L17,14 H22 M12,2 V12 M8,8 L12,12 16,8"/></Viewbox>
+          </Border>
+          <TextBlock Text="Aún no hay descargas" Foreground="#294751" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center" Margin="0,12,0,4"/>
+          <TextBlock Text="Cada enlace tendrá su tarjeta. Ábrela para ver sus pistas." Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <ListBox Grid.Row="1" x:Name="QueueList" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.CanContentScroll="False" AutomationProperties.Name="Descargas por enlace">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemWidth="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}"/></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="Focusable" Value="False"/>
+              <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+              <Setter Property="VerticalContentAlignment" Value="Top"/>
+              <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter HorizontalAlignment="Stretch"/></ControlTemplate></Setter.Value></Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Border Background="White" BorderBrush="#DCE8EA" BorderThickness="1" CornerRadius="11" Margin="0,0,10,10" Padding="13,11" VerticalAlignment="Top">
+                <StackPanel>
+                  <Expander x:Name="CardExpander" IsExpanded="{Binding Expanded, Mode=TwoWay}" HorizontalContentAlignment="Stretch" Foreground="#1B4648">
+                    <Expander.Header>
+                      <StackPanel Margin="4,0,2,0" ToolTip="{Binding Source}">
+                        <TextBlock Text="{Binding Kind}" FontSize="10" FontWeight="SemiBold" Foreground="#337874"/>
+                        <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" MaxWidth="380"/>
+                        <TextBlock Text="{Binding Summary}" Foreground="#49646F" FontSize="12" TextWrapping="Wrap" MaxWidth="380" Margin="0,2,0,0"/>
+                      </StackPanel>
+                    </Expander.Header>
+                    <ListBox x:Name="TrackList" ItemsSource="{Binding Tracks}" ItemTemplate="{StaticResource TrackTemplate}"
+                             Background="Transparent" BorderThickness="0" Padding="0" Margin="0,10,0,0" MaxHeight="265"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             AutomationProperties.Name="Pistas del enlace">
+                      <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                          <Setter Property="Focusable" Value="False"/>
+                          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter HorizontalAlignment="Stretch"/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                      </ListBox.ItemContainerStyle>
+                    </ListBox>
+                  </Expander>
+                  <ProgressBar Maximum="100" Value="{Binding Progress, Mode=OneWay}" Height="3" Margin="0,10,0,0" BorderThickness="0" Foreground="#149788" Background="#E8F2F1"/>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding ActionsVisibility}">
+                    <Button x:Name="CancelCard" Content="Cancelar lista" Visibility="{Binding CancelVisibility}" Foreground="#A33E27" Margin="0,4,0,0"/>
+                    <Button x:Name="RetryCard" Content="Reintentar pendientes" Visibility="{Binding RetryVisibility}" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>

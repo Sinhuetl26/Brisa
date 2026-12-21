@@ -2,10 +2,10 @@
 
 Aplicación de escritorio para Windows que organiza descargas con yt-dlp y FFmpeg. Pega enlaces individuales, elige MP4 o MP3 y revisa el progreso desde una sola cola.
 
-- Límite de descargas simultáneas y opción para cancelar o reintentar.
+- Procesamiento continuo: Equilibrado con 10 descargas simultáneas, ajustable de 1 a 25 para toda la app.
 - Selección de calidad y destino por lote.
 - Los archivos existentes no se sobrescriben.
-- Acepta enlaces individuales y listas públicas compatibles; agrupa las pistas en carpetas numeradas y en lotes de hasta 20.
+- Acepta enlaces individuales y listas públicas compatibles; muestra una tarjeta por enlace, con conteos, expansión y progreso por pista. Las pistas se guardan numeradas en carpetas por playlist.
 
 ## Compilar y usar
 
@@ -21,7 +21,7 @@ El segundo paso descarga yt-dlp, FFmpeg y FFprobe por separado, verifica los che
 
 ## Prueba local
 
-En una terminal, ejecuta `node .\codigo\pruebas\server.cjs`. En otra, ejecuta `.\codigo\pruebas\test.ps1`. El servidor escucha solo en localhost y sirve un clip sintético; no usa archivos multimedia personales ni depende de YouTube. Las pruebas cubren enlaces válidos y 404, extracción MP3, límite de concurrencia, cancelación, reintentos y una lista local de 23 pistas (20 + 3). La prueba de listas no requiere cuentas ni usa videos de YouTube.
+En una terminal, ejecuta `node .\codigo\pruebas\server.cjs`. En otra, ejecuta `.\codigo\pruebas\test.ps1`. El servidor escucha solo en localhost y sirve un clip sintético; no usa archivos multimedia personales ni depende de YouTube. Las pruebas cubren enlaces válidos y 404, extracción MP3, límite de concurrencia, cancelación, reintentos y dos listas locales de 23 y 3 pistas, en tarjetas separadas y sin detenerse al pasar de la pista 20. La prueba de listas no requiere cuentas ni usa videos de YouTube.
 
 ## Créditos
 

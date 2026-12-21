@@ -22,17 +22,17 @@ const origin = 'http://127.0.0.1:43829';
 const album = '/playlist/album.html';
 const tracks = Array.from({ length: 23 }, (_, i) =>
   '/pista' + String(i + 1).padStart(2, '0') + '.mp4');
-const feed = Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+function makeFeed(n) { return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
   <title>Album de prueba de Brisa</title>
   <link>${origin}${album}</link>
   <description>Lista local de 23 pistas</description>
-  ${tracks.map((track, i) => `<item>
+  ${tracks.slice(0, n).map((track, i) => `<item>
     <title>Pista ${i + 1}</title>
     <link>${origin}${track}</link>
     <enclosure url="${origin}${track}" type="video/mp4" length="${clip.length}"/>
   </item>`).join('\n')}
-</channel></rss>`);
+</channel></rss>`); }
 
 http.createServer((req, res) => {
   const name = req.url.split('?')[0];
@@ -41,6 +41,7 @@ http.createServer((req, res) => {
   }
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
   if (name === album) {
+    const feed = makeFeed(req.url.endsWith("?n=3") ? 3 : 23);
     res.writeHead(200, {
       'Content-Type': 'application/rss+xml; charset=utf-8',
       'Content-Length': feed.length
@@ -65,7 +66,7 @@ http.createServer((req, res) => {
   headers['Content-Length'] = end - start + 1;
   res.writeHead(range ? 206 : 200, headers);
   if (req.method === 'HEAD') return res.end();
-  if (name !== '/Lenta.mp4') return res.end(clip.subarray(start, end + 1));
+  if (name !== '/Lenta.mp4' && name !== '/pista01.mp4') return res.end(clip.subarray(start, end + 1));
 
   // Reparte la descarga completa en unos 45 segundos.
   const step = Math.ceil(clip.length / 180);
