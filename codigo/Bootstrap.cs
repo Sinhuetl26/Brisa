@@ -29,11 +29,21 @@ namespace Brisa
                 .All(file => File.Exists(Path.Combine(Tools, file)));
         }
 
+        internal static bool IsInstalled()
+        {
+            return File.Exists(Path.Combine(InstallDirectory, "Brisa.exe"));
+        }
+
         internal static void InstallForUser()
         {
-            Directory.CreateDirectory(InstallDirectory);
-            string target = Path.Combine(InstallDirectory, "Brisa.exe");
-            string current = Assembly.GetExecutingAssembly().Location;
+            InstallForUser(Assembly.GetExecutingAssembly().Location, InstallDirectory,
+                Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+        }
+
+        internal static void InstallForUser(string current, string directory, string programs)
+        {
+            Directory.CreateDirectory(directory);
+            string target = Path.Combine(directory, "Brisa.exe");
             if (!String.Equals(current, target, StringComparison.OrdinalIgnoreCase))
             {
                 string stage = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -45,7 +55,6 @@ namespace Brisa
                 }
                 finally { if (File.Exists(stage)) File.Delete(stage); }
             }
-            string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
             if (String.IsNullOrEmpty(programs)) return;
             // Keep the existing desktop shortcut untouched. This is a per-user Start menu entry.
             string shortcut = Path.Combine(programs, "Brisa.lnk");
@@ -65,7 +74,7 @@ namespace Brisa
                 }
             }
             linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { target });
-            linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { InstallDirectory });
+            linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { directory });
             linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         }
 

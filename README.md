@@ -8,7 +8,7 @@ Brisa es una app para Windows que organiza descargas de video MP4 y audio MP3. P
 
 **[Descargar Brisa para Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)**
 
-Abre `Brisa.exe` y elige si prefieres usarlo sin instalar o agregarlo al menú Inicio para tu usuario. La primera vez requiere internet para preparar sus componentes. No pide permisos de administrador.
+Abre `Brisa.exe` y elige si prefieres usarlo sin instalar o agregarlo al menú Inicio para tu usuario. La primera vez requiere internet para preparar sus componentes. No pide permisos de administrador. Si ya usas Brisa en modo portátil, puedes elegir **Configuración → Instalar para mí**.
 
 - **Vista previa antes de descargar.** Pega enlaces individuales y playlists juntos, elige las pistas y pulsa **Descargar selección**.
 - **Tarjetas con portada.** Abre una tarjeta para ver sus pistas y su progreso. Las miniaturas de YouTube siguen visibles al terminar.
@@ -25,7 +25,7 @@ Brisa is a Windows app that organizes MP4 video and MP3 audio downloads. Paste i
 
 **[Download Brisa for Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)**
 
-Open `Brisa.exe` and choose portable mode or add it to the Start menu for your account. Internet is required on first launch to set up components. No administrator access is required.
+Open `Brisa.exe` and choose portable mode or add it to the Start menu for your account. Internet is required on first launch to set up components. No administrator access is required. If you already use portable mode, choose **Settings → Install for me**.
 
 - **Preview before downloading.** Paste individual links and playlists together, pick tracks, and choose **Download selection**.
 - **Cards with covers.** Open a card to see its tracks and progress. YouTube thumbnails remain visible after downloading.

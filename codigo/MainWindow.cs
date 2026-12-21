@@ -200,8 +200,13 @@ namespace Brisa
         {
             try
             {
-                if (!new Preferences(View, ui, first).Show(ui)) return false;
-                if (first && ui.Installed) Bootstrap.InstallForUser();
+                bool installed = Bootstrap.IsInstalled();
+                bool offerInstall = !installed;
+                // Old preferences can still say "installed" after the user
+                // removes the per-user copy. Never reinstall without consent.
+                ui.Installed = installed;
+                if (!new Preferences(View, ui, first, offerInstall).Show(ui)) return false;
+                if (offerInstall && ui.Installed) Bootstrap.InstallForUser();
                 ui.Save();
                 ApplyUi();
 
@@ -214,10 +219,15 @@ namespace Brisa
             }
         }
 
+        internal static bool NeedsInstallChoice(UiOptions options, bool installed)
+        {
+            return !options.Configured || (options.Installed && !installed);
+        }
+
         private async void InitializeRelease(object sender, RoutedEventArgs args)
         {
             View.Loaded -= InitializeRelease;
-            if (!ui.Configured && !Configure(true)) { View.Close(); return; }
+            if (NeedsInstallChoice(ui, Bootstrap.IsInstalled()) && !Configure(true)) { View.Close(); return; }
             var watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             watch.Tick += delegate
             {

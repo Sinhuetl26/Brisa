@@ -60,11 +60,12 @@ namespace Brisa
         private readonly TextBlock heading, hint, languageLabel, themeLabel, installLabel, note;
         private readonly ComboBox language, theme, install;
         private readonly Button apply, cancel;
-        private readonly bool first;
+        private readonly bool first, offerInstall;
         private bool refreshing;
-        public Preferences(Window owner, UiOptions current, bool first)
+        public Preferences(Window owner, UiOptions current, bool first, bool offerInstall)
         {
             this.first = first;
+            this.offerInstall = offerInstall;
             window = new Window { Owner = owner, Width = 446, SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false, FontFamily = new FontFamily("Segoe UI"), FontSize = 14 };
@@ -86,7 +87,7 @@ namespace Brisa
             languageLabel = Label(); language = Choice(); language.ItemsSource = L.Names;
             themeLabel = Label(); theme = Choice();
             installLabel = Label(); install = Choice();
-            if (!first) { installLabel.Visibility = Visibility.Collapsed; install.Visibility = Visibility.Collapsed; }
+            if (!offerInstall) { installLabel.Visibility = Visibility.Collapsed; install.Visibility = Visibility.Collapsed; }
             note = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
                 Visibility = first ? Visibility.Visible : Visibility.Collapsed };
             panel.Children.Add(note);
@@ -123,7 +124,7 @@ namespace Brisa
             Func<string, string> tr = key => L.At(i, key);
             window.Title = tr(first ? "Bienvenido a Brisa" : "Configuración");
             heading.Text = window.Title;
-            hint.Text = tr(first ? "Elige cómo quieres usar Brisa" : "Cambiar el idioma y la apariencia");
+            hint.Text = tr(first ? "Elige cómo quieres usar Brisa" : offerInstall ? "Idioma, apariencia e instalación" : "Cambiar el idioma y la apariencia");
             languageLabel.Text = tr("Idioma"); themeLabel.Text = tr("Apariencia"); installLabel.Text = tr("Instalación");
             theme.ItemsSource = new[] { tr("Sistema"), tr("Claro"), tr("Oscuro") };
             theme.SelectedIndex = t;
@@ -142,7 +143,7 @@ namespace Brisa
             if (window.ShowDialog() != true) return false;
             options.Language = Math.Max(0, language.SelectedIndex);
             options.Theme = ThemeCodes[Math.Max(0, theme.SelectedIndex)];
-            if (first) options.Installed = install.SelectedIndex == 1;
+            if (offerInstall) options.Installed = install.SelectedIndex == 1;
             return true;
         }
     }
