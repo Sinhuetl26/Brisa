@@ -1,0 +1,355 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Brisa · yt-dlp" Width="788" Height="804" MinWidth="694" MinHeight="594"
+        WindowStartupLocation="CenterScreen" Background="White" Foreground="#182F3A"
+        FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="104" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </shell:WindowChrome.WindowChrome>
+  <Window.Resources>
+    <SolidColorBrush x:Key="Ink" Color="#182F3A"/>
+    <SolidColorBrush x:Key="Muted" Color="#627582"/>
+    <SolidColorBrush x:Key="Teal" Color="#007A70"/>
+    <SolidColorBrush x:Key="Line" Color="#D4DFE3"/>
+    <Geometry x:Key="Folder">M2,6 Q2,4 4,4 H9 L11.5,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 Z M2,10 H22</Geometry>
+    <Geometry x:Key="Play">M5,4 H19 Q22,4 22,7 V17 Q22,20 19,20 H5 Q2,20 2,17 V7 Q2,4 5,4 Z M10,8.6 L15,12 10,15.4 Z</Geometry>
+    <Geometry x:Key="Music">M9,17.5 V5 L21,3 V15.5 M9,17.5 A3.5,3 0 1 1 2,17.5 A3.5,3 0 1 1 9,17.5 M21,15.5 A3.5,3 0 1 1 14,15.5 A3.5,3 0 1 1 21,15.5</Geometry>
+    <Geometry x:Key="Cross">M5,5 L19,19 M5,19 L19,5</Geometry>
+    <Geometry x:Key="Retry">M3,11 A9,9 0 1 1 5,18 M3,5 V11 H9</Geometry>
+    <Style x:Key="Glyph" TargetType="Path">
+      <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
+      <Setter Property="StrokeThickness" Value="1.8"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+      <Setter Property="Width" Value="24"/>
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Teal}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="11,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="ButtonBorder" CornerRadius="8" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#DAF1EC"/>
+                <Setter Property="Foreground" Value="#075F58"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#299F94"/>
+                <Setter TargetName="ButtonBorder" Property="BorderThickness" Value="1"/>
+              </Trigger>
+              <Trigger Property="IsDefault" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#008377"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="10"/>
+              </Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsDefault" Value="True"/>
+                  <Condition Property="IsMouseOver" Value="True"/>
+                </MultiTrigger.Conditions>
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#006E64"/>
+              </MultiTrigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="ButtonBorder" Property="Opacity" Value="0.72"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ButtonBorder" Property="Opacity" Value="0.46"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="WindowButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Width" Value="40"/>
+      <Setter Property="Height" Value="31"/>
+      <Setter Property="Foreground" Value="#285556"/>
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#536774"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Tile" CornerRadius="7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#E3ECEF"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Tile" Property="Background" Value="White"/>
+                <Setter TargetName="Tile" Property="BorderBrush" Value="#C5DDD9"/>
+                <Setter Property="Foreground" Value="{StaticResource Teal}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource Teal}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Padding" Value="11,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="Option" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="Transparent">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{StaticResource Teal}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="#E5F5F1"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Height" Value="46"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <Border x:Name="ComboBorder" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="9">
+                <Grid Margin="14,0,15,0">
+                  <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center" Margin="0,0,15,0"/>
+                  <Path Stroke="#48606B" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M0,0 L4.5,4.5 9,0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                </Grid>
+              </Border>
+              <ToggleButton Cursor="Hand" Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate></ToggleButton.Template>
+              </ToggleButton>
+              <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                <Border MinWidth="{TemplateBinding ActualWidth}" Background="White" Margin="0,3,0,3" Padding="4" CornerRadius="9" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                  <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ComboBorder" Property="BorderBrush" Value="#97B7B6"/></Trigger>
+              <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="ComboBorder" Property="BorderBrush" Value="#169588"/></Trigger>
+              <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="ComboBorder" Property="BorderBrush" Value="#169588"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Grid Background="White">
+    <Grid.RowDefinitions>
+      <RowDefinition x:Name="HeaderRow" Height="132"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <Grid Background="#E5F6F2" ClipToBounds="True">
+      <Grid x:Name="Scenery" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="-150,0,0,0"/>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="32,0,0,0">
+        <Image x:Name="Logo" Height="52" Width="52" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <StackPanel Margin="14,0,0,3">
+          <TextBlock Text="Brisa" FontSize="32" FontWeight="Bold" Foreground="#103E42"/>
+          <TextBlock Text="Descargas con yt-dlp" Foreground="#3B6869" Margin="1,-1,0,0"/>
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,6,6,0" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+        <Button x:Name="Minimize" Style="{StaticResource WindowButton}" Content="&#xE921;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar"/>
+        <Button x:Name="Maximize" Style="{StaticResource WindowButton}" Content="&#xE922;" ToolTip="Maximizar" AutomationProperties.Name="Maximizar"/>
+        <Button x:Name="Exit" Style="{StaticResource WindowButton}" Content="&#xE8BB;" ToolTip="Cerrar" AutomationProperties.Name="Cerrar"/>
+      </StackPanel>
+    </Grid>
+    <StackPanel Grid.Row="1" Margin="32,19,32,26">
+      <DockPanel Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+          <Button x:Name="ClearLinks" Visibility="Collapsed" Content="Limpiar" Margin="0,0,6,0" Foreground="{StaticResource Muted}"/>
+          <Button x:Name="Paste" Background="#E6F6F2" ToolTip="Añadir enlaces del portapapeles">
+            <StackPanel Orientation="Horizontal">
+              <Viewbox Width="17" Height="17" Margin="0,0,6,0"><Path Style="{StaticResource Glyph}" Data="M8,5 H6 Q4,5 4,7 V20 Q4,22 6,22 H18 Q20,22 20,20 V7 Q20,5 18,5 H16 M9,2 H15 Q16,2 16,3 V7 H8 V3 Q8,2 9,2Z M9,12 H15 M9,16 H13"/></Viewbox>
+              <TextBlock Text="Pegar" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Enlaces" Style="{StaticResource Label}" FontSize="16"/>
+          <TextBlock x:Name="LinkCount" Foreground="{StaticResource Muted}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13"/>
+        </StackPanel>
+      </DockPanel>
+      <Border x:Name="InputFrame" BorderThickness="1" CornerRadius="10" Background="#FCFDFD" BorderBrush="{StaticResource Line}">
+        <Grid Margin="14,11,6,11">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Viewbox Width="19" Height="19" VerticalAlignment="Top" Margin="0,2,11,0">
+            <Path Style="{StaticResource Glyph}" Stroke="#71858D" Data="M9,15 L15,9 M10,6 L12,4 A5.65,5.65 0 0 1 20,12 L17,15 M14,18 L12,20 A5.65,5.65 0 0 1 4,12 L7,9"/>
+          </Viewbox>
+          <TextBox x:Name="Links" Grid.Column="1" AcceptsReturn="True" AcceptsTab="False" Background="Transparent" Foreground="{StaticResource Ink}"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Height="76" TextWrapping="Wrap"
+                   BorderThickness="0" Padding="0" SelectionBrush="#48BCAE" CaretBrush="{StaticResource Teal}" AutomationProperties.Name="Enlaces"/>
+          <TextBlock x:Name="Placeholder" Grid.Column="1" Margin="2,1,0,0" Text="Pega uno o varios enlaces, uno por línea" Foreground="#73868E" IsHitTestVisible="False"/>
+        </Grid>
+      </Border>
+      <TextBlock x:Name="Notice" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#AC481F" Margin="0,6,0,0" FontSize="13"/>
+      <Grid Margin="0,19,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1.58*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="1.14*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="0.86*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Style="{StaticResource Label}" Text="Formato" Margin="0,0,0,8"/>
+          <Border Background="#EFF3F5" Height="46" CornerRadius="9" Padding="3">
+            <UniformGrid Rows="1">
+              <RadioButton x:Name="Video" GroupName="Format" IsChecked="True" AutomationProperties.Name="Vídeo MP4">
+                <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="19" Height="19" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Play}"/></Viewbox>
+                  <TextBlock Text="Vídeo MP4" VerticalAlignment="Center"/>
+                </StackPanel>
+              </RadioButton>
+              <RadioButton x:Name="Audio" GroupName="Format" AutomationProperties.Name="Audio MP3">
+                <StackPanel Orientation="Horizontal">
+                  <Viewbox Width="18" Height="18" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Music}"/></Viewbox>
+                  <TextBlock Text="Audio MP3" VerticalAlignment="Center"/>
+                </StackPanel>
+              </RadioButton>
+            </UniformGrid>
+          </Border>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Style="{StaticResource Label}" Text="Calidad" Margin="0,0,0,8"/>
+          <ComboBox x:Name="Quality" AutomationProperties.Name="Calidad"/>
+        </StackPanel>
+        <StackPanel Grid.Column="4">
+          <TextBlock Style="{StaticResource Label}" Text="En paralelo" Margin="0,0,0,8"/>
+          <ComboBox x:Name="Parallel" SelectedIndex="3" AutomationProperties.Name="Descargas en paralelo" ToolTip="Número de descargas simultáneas. Todas puede consumir muchos recursos.">
+            <ComboBoxItem>1 a la vez</ComboBoxItem><ComboBoxItem>2 a la vez</ComboBoxItem>
+            <ComboBoxItem>3 a la vez</ComboBoxItem><ComboBoxItem>4 a la vez</ComboBoxItem>
+            <ComboBoxItem>6 a la vez</ComboBoxItem><ComboBoxItem>8 a la vez</ComboBoxItem>
+            <ComboBoxItem>Todas</ComboBoxItem>
+          </ComboBox>
+        </StackPanel>
+      </Grid>
+      <Grid Margin="0,24,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="204"/></Grid.ColumnDefinitions>
+        <Border BorderThickness="1" CornerRadius="10" BorderBrush="{StaticResource Line}" Padding="14,0,6,0">
+          <DockPanel>
+            <Button x:Name="Choose" DockPanel.Dock="Right" Content="Cambiar" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="Elegir la carpeta de destino"/>
+            <Viewbox Width="20" Height="20" Margin="0,0,11,0"><Path Style="{StaticResource Glyph}" Stroke="#5D7580" Data="{StaticResource Folder}"/></Viewbox>
+            <TextBlock x:Name="Destination" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="#364E5A"/>
+          </DockPanel>
+        </Border>
+        <Button Grid.Column="2" x:Name="Download" IsDefault="True" Height="50" FontSize="15" ToolTip="Descargar todos los enlaces (Ctrl+Intro)">
+          <StackPanel Orientation="Horizontal">
+            <Viewbox Width="20" Height="20" Margin="0,0,9,0"><Path Style="{StaticResource Glyph}" Stroke="White" StrokeThickness="2.1" Data="M12,2 V15 M6.5,10 L12,15.5 17.5,10 M3,16 V19 Q3,21 5,21 H19 Q21,21 21,19 V16"/></Viewbox>
+            <TextBlock x:Name="ActionText" Text="Descargar" Foreground="White" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+    </StackPanel>
+    <Border Grid.Row="2" Background="#F5F8F9" BorderBrush="#E2EAED" BorderThickness="0,1,0,0" Padding="32,15,32,15">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,-9,9">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="CancelAll" Content="Cancelar todo" Foreground="#AE4D30" Visibility="Collapsed" ToolTip="Detener las descargas activas y en espera"/>
+            <Button x:Name="ClearDone" Content="Limpiar lista" Visibility="Collapsed" Foreground="{StaticResource Muted}" ToolTip="Quitar las filas terminadas sin borrar archivos"/>
+            <Button x:Name="OpenFolder" ToolTip="Abrir la carpeta de destino">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="17" Height="17" Margin="0,0,7,0"><Path Style="{StaticResource Glyph}" Data="{StaticResource Folder}"/></Viewbox>
+                <TextBlock Text="Abrir carpeta" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Style="{StaticResource Label}" Text="Descargas" FontSize="17"/>
+            <Border Background="#DFE9EB" Margin="9,0,0,0" CornerRadius="10" Padding="8,2">
+              <TextBlock x:Name="Count" Text="0" FontWeight="SemiBold" Foreground="#45616B" FontSize="12"/>
+            </Border>
+            <TextBlock x:Name="Summary" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
+          </StackPanel>
+        </DockPanel>
+        <StackPanel Grid.Row="1" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,8">
+          <Border x:Name="EmptyIcon" Background="#E0F1EF" CornerRadius="28" Width="56" Height="56">
+            <Viewbox Width="28" Height="28"><Path Style="{StaticResource Glyph}" Stroke="#138477" StrokeThickness="1.6"
+              Data="M5,7 L2,14 V19 Q2,21 4,21 H20 Q22,21 22,19 V14 L19,7 M2,14 H7 L9,17 H15 L17,14 H22 M12,2 V12 M8,8 L12,12 16,8"/></Viewbox>
+          </Border>
+          <TextBlock Text="Aún no hay descargas" Foreground="#294751" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center" Margin="0,12,0,4"/>
+          <TextBlock Text="Aquí verás el progreso de cada archivo." Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <ListBox Grid.Row="1" x:Name="QueueList" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="Focusable" Value="False"/>
+              <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Border Background="White" Margin="0,0,0,8" BorderThickness="1" BorderBrush="#DFE8EB" CornerRadius="10" Padding="14,10,10,10">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <Border x:Name="MediaTile" Background="#E5F5F1" Width="39" Height="39" CornerRadius="9" Margin="0,0,13,0">
+                    <Viewbox Width="20" Height="20"><Path x:Name="MediaIcon" Style="{StaticResource Glyph}" Stroke="#068276" Data="{StaticResource Play}"/></Viewbox>
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" ToolTip="{Binding Detail}" ToolTipService.ShowDuration="30000">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Ink}"/>
+                    <DockPanel Margin="0,3,0,0">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Percent}" Foreground="{StaticResource Teal}" FontSize="12" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="Info" Text="{Binding Info}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,0,8,0"/>
+                    </DockPanel>
+                    <ProgressBar x:Name="Meter" Height="4" Margin="0,7,0,1" Value="{Binding Progress,Mode=OneWay}" Maximum="100" Visibility="Collapsed" Foreground="#12A293" Background="#EAF0F2" BorderThickness="0"/>
+                  </StackPanel>
+                  <Button Grid.Column="2" x:Name="Action" Height="34" Width="34" Margin="14,0,0,0" Foreground="#526A74" Padding="0" ToolTip="Cancelar" AutomationProperties.Name="Cancelar">
+                    <Viewbox Width="18" Height="18"><Path x:Name="ActionIcon" Style="{StaticResource Glyph}" Data="{StaticResource Cross}"/></Viewbox>
+                  </Button>
+                </Grid>
+              </Border>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Audio}" Value="True">
+                  <Setter TargetName="MediaTile" Property="Background" Value="#F0EDFC"/>
+                  <Setter TargetName="MediaIcon" Property="Stroke" Value="#7155BA"/>
+                  <Setter TargetName="MediaIcon" Property="Data" Value="{StaticResource Music}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Active"><Setter TargetName="Meter" Property="Visibility" Value="Visible"/></DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Done">
+                  <Setter TargetName="Info" Property="Foreground" Value="{StaticResource Teal}"/>
+                  <Setter TargetName="ActionIcon" Property="Data" Value="{StaticResource Folder}"/>
+                  <Setter TargetName="Action" Property="ToolTip" Value="Mostrar en la carpeta"/>
+                  <Setter TargetName="Action" Property="AutomationProperties.Name" Value="Mostrar en la carpeta"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Failed">
+                  <Setter TargetName="Info" Property="Foreground" Value="#B14128"/>
+                  <Setter TargetName="ActionIcon" Property="Data" Value="{StaticResource Retry}"/>
+                  <Setter TargetName="Action" Property="ToolTip" Value="Reintentar"/>
+                  <Setter TargetName="Action" Property="AutomationProperties.Name" Value="Reintentar"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Canceled">
+                  <Setter TargetName="ActionIcon" Property="Data" Value="{StaticResource Retry}"/>
+                  <Setter TargetName="Action" Property="ToolTip" Value="Reintentar"/>
+                  <Setter TargetName="Action" Property="AutomationProperties.Name" Value="Reintentar"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,15 @@
+#requires -Version 5.1
+param([string]$Output = (Join-Path $PSScriptRoot '..\Brisa.exe'))
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath $PSScriptRoot
+$net = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+$libraries = @('System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Xaml.dll', 'System.Web.Extensions.dll',
+    'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll')
+$refs = $libraries | ForEach-Object { '/reference:' + (Join-Path $net $_) }
+if (!(Test-Path -LiteralPath 'brisa.ico')) {
+    & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'icono.ps1')
+    if ($LASTEXITCODE) { throw 'Error al generar el icono.' }
+}
+& "$net\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 @refs "/out:$Output" /win32icon:brisa.ico /resource:brisa.ico /resource:Main.xaml /resource:Landscape.xaml *.cs
+if ($LASTEXITCODE) { throw 'No se pudo compilar Brisa.' }
+Write-Host (Resolve-Path -LiteralPath $Output)
