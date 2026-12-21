@@ -191,7 +191,7 @@
           </Button>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Enlaces" Style="{StaticResource Label}" FontSize="16"/>
+          <TextBlock Text="Enlaces y playlists" Style="{StaticResource Label}" FontSize="16"/>
           <TextBlock x:Name="LinkCount" Foreground="{StaticResource Muted}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13"/>
         </StackPanel>
       </DockPanel>
@@ -204,7 +204,7 @@
           <TextBox x:Name="Links" Grid.Column="1" AcceptsReturn="True" AcceptsTab="False" Background="Transparent" Foreground="{StaticResource Ink}"
                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Height="76" TextWrapping="Wrap"
                    BorderThickness="0" Padding="0" SelectionBrush="#48BCAE" CaretBrush="{StaticResource Teal}" AutomationProperties.Name="Enlaces"/>
-          <TextBlock x:Name="Placeholder" Grid.Column="1" Margin="2,1,0,0" Text="Pega uno o varios enlaces, uno por línea" Foreground="#73868E" IsHitTestVisible="False"/>
+          <TextBlock x:Name="Placeholder" Grid.Column="1" Margin="2,1,0,0" Text="Pega enlaces de vídeos, álbumes o playlists, uno por línea" Foreground="#73868E" IsHitTestVisible="False"/>
         </Grid>
       </Border>
       <TextBlock x:Name="Notice" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#AC481F" Margin="0,6,0,0" FontSize="13"/>
@@ -237,11 +237,11 @@
         </StackPanel>
         <StackPanel Grid.Column="4">
           <TextBlock Style="{StaticResource Label}" Text="En paralelo" Margin="0,0,0,8"/>
-          <ComboBox x:Name="Parallel" SelectedIndex="3" AutomationProperties.Name="Descargas en paralelo" ToolTip="Número de descargas simultáneas. Todas puede consumir muchos recursos.">
+          <ComboBox x:Name="Parallel" SelectedIndex="6" AutomationProperties.Name="Descargas en paralelo" ToolTip="Cada lote de la playlist tiene hasta 20 pistas. Puedes reducir cuántas se descargan al mismo tiempo.">
             <ComboBoxItem>1 a la vez</ComboBoxItem><ComboBoxItem>2 a la vez</ComboBoxItem>
             <ComboBoxItem>3 a la vez</ComboBoxItem><ComboBoxItem>4 a la vez</ComboBoxItem>
             <ComboBoxItem>6 a la vez</ComboBoxItem><ComboBoxItem>8 a la vez</ComboBoxItem>
-            <ComboBoxItem>Todas</ComboBoxItem>
+            <ComboBoxItem>Lotes de 20</ComboBoxItem>
           </ComboBox>
         </StackPanel>
       </Grid>
@@ -264,7 +264,7 @@
     </StackPanel>
     <Border Grid.Row="2" Background="#F5F8F9" BorderBrush="#E2EAED" BorderThickness="0,1,0,0" Padding="32,15,32,15">
       <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <DockPanel Margin="0,0,-9,9">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
             <Button x:Name="CancelAll" Content="Cancelar todo" Foreground="#AE4D30" Visibility="Collapsed" ToolTip="Detener las descargas activas y en espera"/>
@@ -284,7 +284,16 @@
             <TextBlock x:Name="Summary" Margin="11,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
           </StackPanel>
         </DockPanel>
-        <StackPanel Grid.Row="1" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,8">
+        <Border Grid.Row="1" x:Name="AlbumBar" Background="#E0F1EF" CornerRadius="8" Padding="12,7" Margin="0,0,0,8" Visibility="Collapsed">
+          <DockPanel>
+            <TextBlock x:Name="BatchLabel" Foreground="{StaticResource Teal}" FontWeight="SemiBold" FontSize="13" DockPanel.Dock="Right" Margin="14,0,0,0"/>
+            <Viewbox Width="17" Height="17" Margin="0,0,8,0">
+              <Path Style="{StaticResource Glyph}" Stroke="#0C7D73" Data="M3,5 H21 M3,11 H12 M3,17 H9 M16,11 L22,15 L16,19 Z"/>
+            </Viewbox>
+            <TextBlock x:Name="AlbumLabel" Foreground="#195953" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </Border>
+        <StackPanel Grid.Row="2" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,8">
           <Border x:Name="EmptyIcon" Background="#E0F1EF" CornerRadius="28" Width="56" Height="56">
             <Viewbox Width="28" Height="28"><Path Style="{StaticResource Glyph}" Stroke="#138477" StrokeThickness="1.6"
               Data="M5,7 L2,14 V19 Q2,21 4,21 H20 Q22,21 22,19 V14 L19,7 M2,14 H7 L9,17 H15 L17,14 H22 M12,2 V12 M8,8 L12,12 16,8"/></Viewbox>
@@ -292,7 +301,7 @@
           <TextBlock Text="Aún no hay descargas" Foreground="#294751" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center" Margin="0,12,0,4"/>
           <TextBlock Text="Aquí verás el progreso de cada archivo." Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
         </StackPanel>
-        <ListBox Grid.Row="1" x:Name="QueueList" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed"
+        <ListBox Grid.Row="2" x:Name="QueueList" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling">
           <ListBox.ItemContainerStyle>
             <Style TargetType="ListBoxItem">

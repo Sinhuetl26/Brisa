@@ -25,7 +25,7 @@ public static class Test
         using (var watchdog = new System.Threading.Timer(delegate(object state) {
             Console.Error.WriteLine("TIMEOUT: el controlador WPF no responde.");
             Environment.Exit(124);
-        }, null, 150000, System.Threading.Timeout.Infinite))
+        }, null, 210000, System.Threading.Timeout.Infinite))
         {
             try
             {
@@ -249,6 +249,42 @@ public static class Test
         VerifyMedia(Items()[1],true);
         Console.WriteLine("OK paralelismo, deduplicacion, cancelar uno y reintentar, lotes sucesivos");
     }
+    static async Task PlaylistTest()
+    {
+        Console.WriteLine("5. Playlist de 23 pistas, dos lotes y archivos numerados.");
+        Click("ClearDone");
+        Find<RadioButton>("Video").IsChecked = true;
+        Find<ComboBox>("Parallel").SelectedIndex = 2;
+        Find<TextBox>("Links").Text = BaseUrl + "playlist/album.html";
+        Click("Download");
+        await Wait("expandir las 23 pistas", () => Items().Length == 23, 25);
+        var tracks = Items().OrderBy(i => i.TrackIndex).ToArray();
+        Check(tracks.Select(i => i.TrackIndex).SequenceEqual(Enumerable.Range(1, 23)), "Numeración incorrecta.");
+        Check(tracks.Select(i => i.Folder).Distinct().Count() == 1 && tracks[0].Folder != folder,
+            "No se creó una carpeta de álbum.");
+        Check(tracks.Take(20).All(i => i.BatchLabel == "Lote 1 de 2") &&
+              tracks.Skip(20).All(i => i.BatchLabel == "Lote 2 de 2"), "Grupos incorrectos.");
+        Stopwatch elapsed = Stopwatch.StartNew();
+        bool second = false;
+        while (!tracks.All(Finished))
+        {
+            Check(tracks.Count(i => i.State == "Active") <= 3, "Se excedió el máximo de tres.");
+            if (tracks.Skip(20).Any(i => i.State == "Active" || Finished(i)))
+            {
+                second = true;
+                Check(tracks.Take(20).All(Finished), "El segundo lote se adelantó.");
+            }
+            if (elapsed.Elapsed.TotalSeconds >= 100) throw new TimeoutException("No terminó la lista.");
+            await Task.Delay(15);
+        }
+        Check(second && tracks.All(i => i.State == "Done"), "No terminaron las 23 pistas.");
+        foreach (var track in tracks)
+            Check(Path.GetFileName(track.FilePath).StartsWith(track.Prefix, StringComparison.Ordinal),
+                "Faltó numeración de archivo.");
+        Check(Directory.GetFiles(tracks[0].Folder, "*.mp4").Length == 23, "Archivos de salida incorrectos.");
+        Console.WriteLine("OK 23 pistas: lotes 20 + 3, sin adelantarse, tres simultáneas, 23 nombres ordenados.");
+    }
+
     static async void Run()
     {
         try
@@ -262,7 +298,7 @@ public static class Test
             view.Show();
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             queue = Find<ListBox>("QueueList");
-            await RunTests(); await ParallelTest();
+            await RunTests(); await ParallelTest(); await PlaylistTest();
             Console.WriteLine("OK: todas las pruebas.");
             exitCode = 0;
             GC.KeepAlive(app);

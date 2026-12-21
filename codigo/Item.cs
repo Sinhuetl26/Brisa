@@ -13,6 +13,12 @@ namespace Brisa
         public string State { get; private set; }
         public string Url { get; private set; }
         public string Title { get; private set; }
+        public bool InspectPlaylist { get; set; }
+        public int TrackIndex { get; set; }
+        public string Prefix { get; set; }
+        public object Batch { get; set; }
+        public string AlbumTitle { get; set; }
+        public string BatchLabel { get; set; }
         public string Folder { get; private set; }
         public bool Audio { get; private set; }
         public int Quality { get; private set; }
@@ -54,7 +60,7 @@ namespace Brisa
         {
             Stop = new CancellationTokenSource();
             State = "Active";
-            Info = "Obteniendo información…";
+            Info = InspectPlaylist ? "Leyendo lista…" : "Obteniendo información…";
             Refresh();
         }
 

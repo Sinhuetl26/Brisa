@@ -5,7 +5,7 @@ Aplicación de escritorio para Windows que organiza descargas con yt-dlp y FFmpe
 - Límite de descargas simultáneas y opción para cancelar o reintentar.
 - Selección de calidad y destino por lote.
 - Los archivos existentes no se sobrescriben.
-- Esta versión procesa un elemento por enlace; no expande playlists completas.
+- Acepta enlaces individuales y listas públicas compatibles; agrupa las pistas en carpetas numeradas y en lotes de hasta 20.
 
 ## Compilar y usar
 
@@ -21,7 +21,7 @@ El segundo paso descarga yt-dlp, FFmpeg y FFprobe por separado, verifica los che
 
 ## Prueba local
 
-En una terminal, ejecuta `node .\codigo\pruebas\server.cjs`. En otra, ejecuta `.\codigo\pruebas\test.ps1`. El servidor escucha solo en localhost y sirve un clip sintético; no usa archivos multimedia personales ni depende de YouTube. Las pruebas cubren enlaces válidos y 404, extracción MP3, límite de concurrencia, cancelación y reintentos.
+En una terminal, ejecuta `node .\codigo\pruebas\server.cjs`. En otra, ejecuta `.\codigo\pruebas\test.ps1`. El servidor escucha solo en localhost y sirve un clip sintético; no usa archivos multimedia personales ni depende de YouTube. Las pruebas cubren enlaces válidos y 404, extracción MP3, límite de concurrencia, cancelación, reintentos y una lista local de 23 pistas (20 + 3). La prueba de listas no requiere cuentas ni usa videos de YouTube.
 
 ## Créditos
 

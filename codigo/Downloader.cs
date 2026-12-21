@@ -26,6 +26,51 @@ namespace Brisa
             return null;
         }
 
+        public static bool ShouldInspect(string url)
+        {
+            Uri uri;
+            return Uri.TryCreate(url, UriKind.Absolute, out uri) &&
+                (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&
+                Playlist.InspectionUrl(uri) != null;
+        }
+
+        public Playlist Inspect(string url, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!ShouldInspect(url)) return null;
+            string missing = MissingTools();
+            if (missing != null) throw new InvalidOperationException(missing);
+
+            Uri source = Playlist.InspectionUrl(new Uri(url));
+            var args = BaseArguments();
+            args.AddRange(new[] { "--flat-playlist", "--yes-playlist", "--ignore-errors",
+                "--no-warnings", "--no-check-formats", "--ignore-no-formats-error",
+                "--simulate", "--dump-single-json" });
+            string scratch = Path.Combine(AppFolder, "tmp-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(scratch);
+            try
+            {
+                string json = null, error = null;
+                int code = Execute(BuildCommand(args, source), scratch, scratch, delegate(string text)
+                {
+                    if (text.StartsWith("{", StringComparison.Ordinal)) json = text;
+                    else if (text.StartsWith("ERROR:", StringComparison.Ordinal)) error = text.Substring(6).Trim();
+                }, token);
+                token.ThrowIfCancellationRequested();
+                // --ignore-errors puede proporcionar una lista útil aunque falle una entrada.
+                if (json == null)
+                    throw new InvalidOperationException(error == null && code == 0
+                        ? "No se pudo leer la lista. Comprueba que el enlace sea público." : Explain(error, code));
+                return Playlist.Parse(json, token);
+            }
+            catch (Exception)
+            {
+                token.ThrowIfCancellationRequested();
+                throw;
+            }
+            finally { CleanStage(scratch, AppFolder); }
+        }
+
         public string Run(string url, string directory, bool audio, int quality,
             Action<string> line, CancellationToken token, string prefix = "")
         {

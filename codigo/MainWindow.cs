@@ -21,7 +21,7 @@ namespace Brisa
 {
     internal sealed class MainWindow
     {
-        private static readonly int[] Limits = { 1, 2, 3, 4, 6, 8, Int32.MaxValue };
+        private static readonly int[] Limits = { 1, 2, 3, 4, 6, 8, 20 };
         private static readonly int[] Heights = { 0, 2160, 1440, 1080, 720, 480, 360 };
         private static readonly int[] Bitrates = { 320, 256, 192, 128 };
         private readonly ObservableCollection<Item> items = new ObservableCollection<Item>();
@@ -248,7 +248,7 @@ namespace Brisa
             int q = (mp3 ? Bitrates : Heights)[quality.SelectedIndex];
             foreach (string url in urls)
             {
-                var item = new Item(url, folder, mp3, q);
+                var item = new Item(url, folder, mp3, q) { InspectPlaylist = Downloader.ShouldInspect(url) };
                 items.Add(item);
                 pending.AddLast(item);
             }
@@ -263,17 +263,49 @@ namespace Brisa
             int index = parallel.SelectedIndex;
             if (closing || index < 0) return;
             int limit = Limits[index];
-            // Escalonar los arranques mantiene la ventana disponible incluso con «Todas».
             int burst = 4;
             while (pending.Count > 0 && active.Count < limit && burst-- > 0)
             {
                 Item item = pending.First.Value;
+                if (!CanStart(item)) break;
                 pending.RemoveFirst();
                 active.Add(item);
                 Run(item);
             }
-            pump.IsEnabled = pending.Count > 0 && active.Count < limit;
+            pump.IsEnabled = pending.Count > 0 && active.Count < limit && CanStart(pending.First.Value);
             UpdateQueue();
+        }
+
+        private bool CanStart(Item item)
+        {
+            if (active.Count == 0) return true;
+            if (item.InspectPlaylist || active.Any(a => a.InspectPlaylist)) return false;
+            return active.All(a => Object.ReferenceEquals(a.Batch, item.Batch));
+        }
+
+        private void ExpandPlaylist(Item marker, Playlist playlist)
+        {
+            string destination = playlist.CreateFolder(marker.Folder);
+            int width = Math.Max(2, playlist.Links.Count.ToString(CultureInfo.InvariantCulture).Length);
+            string title = String.IsNullOrWhiteSpace(playlist.Title) ? "Playlist" : playlist.Title;
+            int index = items.IndexOf(marker);
+            var tracks = new List<Item>();
+            object batch = null;
+            int batches = (playlist.Links.Count + 19) / 20;
+            for (int i = 0; i < playlist.Links.Count; i++)
+            {
+                if (i % 20 == 0) batch = new object();
+                var track = new Item(playlist.Links[i], destination, marker.Audio, marker.Quality);
+                track.TrackIndex = i + 1;
+                track.Prefix = track.TrackIndex.ToString("D" + width, CultureInfo.InvariantCulture) + " - ";
+                track.Batch = batch;
+                track.BatchLabel = "Lote " + (i / 20 + 1) + " de " + batches;
+                track.AlbumTitle = title;
+                tracks.Add(track);
+            }
+            items.RemoveAt(index);
+            for (int i = tracks.Count - 1; i >= 0; i--) pending.AddFirst(tracks[i]);
+            foreach (var track in tracks) items.Insert(index++, track);
         }
 
         private async void Run(Item item)
@@ -283,13 +315,23 @@ namespace Brisa
             string path = null, error = null;
             try
             {
-                Action<string> onLine = line => View.Dispatcher.BeginInvoke(new Action(delegate
+                if (item.InspectPlaylist)
                 {
-                    if (item.Stop == cancel) item.Report(line);
-                }));
-                path = await Task.Factory.StartNew(
-                    () => new Downloader().Run(item.Url, item.Folder, item.Audio, item.Quality, onLine, cancel.Token),
-                    cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                    var playlist = await Task.Factory.StartNew(() => new Downloader().Inspect(item.Url, cancel.Token),
+                        cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                    cancel.Token.ThrowIfCancellationRequested();
+                    ExpandPlaylist(item, playlist);
+                }
+                else
+                {
+                    Action<string> onLine = line => View.Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        if (item.Stop == cancel) item.Report(line);
+                    }));
+                    path = await Task.Factory.StartNew(
+                        () => new Downloader().Run(item.Url, item.Folder, item.Audio, item.Quality, onLine, cancel.Token, item.Prefix),
+                        cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                }
             }
             catch (OperationCanceledException) { }
             catch (Exception e) { error = e.Message; }
@@ -356,6 +398,12 @@ namespace Brisa
                 if (errors > 0) summary += "  ·  " + errors + (errors == 1 ? " error" : " errores");
                 else if (completed == 0) summary = "Canceladas";
             }
+            Item current = active.FirstOrDefault(i => i.Batch != null);
+            Find<Border>("AlbumBar").Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
+            Find<TextBlock>("AlbumLabel").Text = current == null ? "" : current.AlbumTitle;
+            Find<TextBlock>("BatchLabel").Text = current == null ? "" : current.BatchLabel;
+            if (active.Any(i => i.InspectPlaylist)) summary = "Leyendo lista…  ·  " + summary;
+
             Find<TextBlock>("Summary").Text = summary;
             Find<Button>("CancelAll").Visibility = working > 0 ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("ClearDone").Visibility = items.Count > working ? Visibility.Visible : Visibility.Collapsed;
