@@ -8,6 +8,9 @@ Brisa es una app para Windows que organiza descargas de video MP4 y audio MP3. P
 
 **[Descargar Brisa para Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)**
 
+![Brisa en acción: vista previa de enlaces y playlists, selección de pistas y progreso de descarga.](docs/brisa-demo.gif)
+
+
 Abre `Brisa.exe` y elige si prefieres usarlo sin instalar o agregarlo al menú Inicio para tu usuario. La primera vez requiere internet para preparar sus componentes. No pide permisos de administrador. Si ya usas Brisa en modo portátil, puedes elegir **Configuración → Instalar para mí**.
 
 - **Vista previa antes de descargar.** Pega enlaces individuales y playlists juntos, elige las pistas y pulsa **Descargar selección**.
