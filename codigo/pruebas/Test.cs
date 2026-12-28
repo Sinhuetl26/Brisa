@@ -305,7 +305,8 @@ public static class Test
     {
         var links = Enumerable.Range(1, 180).Select(i => BaseUrl + "Prueba.mp4?stress_direct=" + i).ToArray();
         string storage = Path.Combine(folder, "cola-180");
-        var direct = new Brisa.MainWindow(folder, storage);
+        string previewRoot = Directory.CreateDirectory(Path.Combine(folder, "solo-previas")).FullName;
+        var direct = new Brisa.MainWindow(previewRoot, storage);
         var win = direct.View;
         win.WindowStartupLocation = WindowStartupLocation.Manual;
         win.Left = win.Top = -30000; win.Opacity = 0; win.ShowActivated = win.ShowInTaskbar = false;
@@ -323,7 +324,7 @@ public static class Test
             Check(snapshot.Length == 180 && snapshot.Select(i => i.Url).SequenceEqual(links) &&
                 snapshot.All(i => i.State == "Preview" && i.FilePath == null), "No preparó los 180 enlaces en orden.");
             await Task.Delay(1000);
-            Check(snapshot.All(i => i.State == "Preview") && !Directory.GetFiles(folder, "*.mp4").Any(),
+            Check(snapshot.All(i => i.State == "Preview") && !Directory.GetFiles(previewRoot, "*.mp4").Any(),
                 "Empezó a descargar sin confirmación.");
             direct.SaveQueue();
         }
@@ -479,6 +480,51 @@ public static class Test
         Console.WriteLine("OK restauración manual, estado final guardado y clasificación de errores.");
     }
 
+    static async Task CompactFlow()
+    {
+        string root = Directory.CreateDirectory(Path.Combine(folder, "compact")).FullName;
+        string store = Path.Combine(root, "state");
+        var ui = new Brisa.MainWindow(root, store);
+        var win = ui.View;
+        win.WindowStartupLocation = WindowStartupLocation.Manual;
+        win.ShowInTaskbar = win.ShowActivated = false;
+        win.Left = win.Top = -30000;
+        win.Show();
+        Action<string> press = name => {
+            var button = (Button)win.FindName(name);
+            Check(button.IsEnabled, name + " disabled");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,button));
+        };
+        var links = (TextBox)win.FindName("Links");
+        links.Text = BaseUrl + "Prueba.mp4?compact=1\n" + BaseUrl + "Prueba.mp4?compact=1";
+        press("Download");
+        Check(ui.Snapshot().Length==1, "duplicate input");
+        press("AddBatch"); press("ReturnQueue");
+        Check(ui.Snapshot().Single().Selected, "navigation changed selection");
+        press("BatchAction");
+        await Wait("compact MP4", ()=>ui.Snapshot().Single().Finished,30);
+        VerifyMedia(ui.Snapshot().Single(),false);
+        press("BatchAction");
+        ((RadioButton)win.FindName("Audio")).IsChecked=true;
+        links.Text = BaseUrl + "Prueba.mp4?compact=2";
+        press("Download"); press("BatchAction");
+        await Wait("compact MP3", ()=>ui.Snapshot().Last().Finished,30);
+        VerifyMedia(ui.Snapshot().Last(),true);
+        press("BatchAction");
+        links.Text=BaseUrl+"Lenta.mp4?compact=3";
+        press("Download"); press("BatchAction");
+        await Wait("compact running",()=>ui.Snapshot().Last().State=="Active",10);
+        press("BatchAction");
+        await Wait("compact stop",()=>ui.Snapshot().Last().State=="Held",12);
+        ui.SaveQueue(); win.Close();
+        var reopened = new Brisa.MainWindow(root,store);
+        var restored = reopened.Snapshot();
+        Check(restored.Count(i=>i.State=="Done")==2 && restored.Last().State=="Held" &&
+            restored.Last().Selected && restored.Select(i=>i.Card.Batch).Distinct().Count()==3,"compact restart");
+        reopened.View.Close();
+        Console.WriteLine("OK compact WPF MP4 MP3, stop, navigation and three persisted batches");
+    }
+
     static async void Run()
     {
         try
@@ -510,6 +556,7 @@ public static class Test
             Console.WriteLine("VISTA PREVIA, TITULOS Y POSICIONES: OK");
 
             app = new Brisa.MainWindow(folder);
+            app.UseCards(true);
             view = app.View;
             view.WindowStartupLocation = WindowStartupLocation.Manual;
             view.Left = view.Top = -30000;
@@ -528,6 +575,7 @@ public static class Test
             }
             if (Environment.GetEnvironmentVariable("BRISA_STRESS_180") == "1") await AllDirect180();
             await MixedPreviewAndTrashTest();
+            await CompactFlow();
             Console.WriteLine("OK: todas las pruebas.");
             exitCode = 0;
             GC.KeepAlive(app);

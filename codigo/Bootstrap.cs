@@ -12,9 +12,14 @@ namespace Brisa
 {
     internal static class Bootstrap
     {
-        internal static readonly string Data = Path.Combine(
+        internal static readonly string Data =
+#if REVISION
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DatosRevision");
+#else
+            Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Brisa");
-        internal static readonly string Tools = Path.Combine(Data, "tools");
+        #endif
+        internal static readonly string Tools = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Brisa", "tools");
         internal static readonly string InstallDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Brisa");
         private const string Yt = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe";

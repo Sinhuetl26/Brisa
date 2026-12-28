@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 namespace Brisa
 {
     // Solo el hilo de la ventana modifica los datos que observa la lista.
-    internal sealed class Item : INotifyPropertyChanged
+    internal sealed partial class Item : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler PropertyChanged;
         public string State { get; private set; }
@@ -62,7 +62,10 @@ namespace Brisa
         private void NotifyThumbnail()
         {
             var handler = PropertyChanged;
-            if (handler != null) handler(this, new PropertyChangedEventArgs("Thumbnail"));
+            if (handler != null) {
+                handler(this, new PropertyChangedEventArgs("Thumbnail"));
+                handler(this, new PropertyChangedEventArgs("RowThumbnail"));
+            }
         }
 
         public bool InspectPlaylist { get; set; }
@@ -138,6 +141,7 @@ namespace Brisa
         public void Enqueue()
         {
             State = "Queued";
+            Selected = true;
             Failure = FailureKind.None; RawError = FailureMessage = FilePath = null;
             SetInfo("En espera", "  ·  " + Format);
             Detail = Url;
@@ -151,10 +155,22 @@ namespace Brisa
             State = "Preview";
             FilePath = alreadyDownloaded;
             Selected = alreadyDownloaded == null;
+            if (alreadyDownloaded != null && !RecheckSaved()) return;
             SetInfo(alreadyDownloaded == null ? "Por seleccionar" : "Ya descargada");
             Detail = alreadyDownloaded == null ? Url : alreadyDownloaded + Environment.NewLine + Url;
             Refresh();
         }
+        internal bool RecheckSaved()
+        {
+            if (String.IsNullOrWhiteSpace(FilePath)) return false;
+            string parent = Path.GetDirectoryName(FilePath);
+            if (String.Equals(Batch.Probe(parent, FilePath), "Done", StringComparison.Ordinal)) return true;
+            if (Path.GetFullPath(FilePath).StartsWith(Path.GetFullPath(Folder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+                Folder = parent;
+            CheckFile();
+            return false;
+        }
+
         internal void Skip(string alreadyDownloaded)
         {
             State = "Skipped"; FilePath = alreadyDownloaded;
@@ -164,16 +180,25 @@ namespace Brisa
         }
         internal void Restore(SavedItem saved)
         {
-            if (saved.State == "Preview") { AsPreview(saved.FilePath); Selected = saved.Selected; }
-            else if (saved.State == "Skipped") Skip(saved.FilePath);
-            else if (saved.State == "Done" && File.Exists(saved.FilePath))
+            Shared = saved.Shared; AutoShared = saved.AutoShared;
+            if (saved.State == "Held") Hold();
+            else if (saved.State == "Preview") { AsPreview(saved.FilePath); if (State == "Preview") Selected = saved.Selected; }
+            else if (saved.State == "Skipped") { Skip(saved.FilePath); if (FilePath != null && !RecheckSaved()) return; }
+            else if (saved.State == "Done" || saved.State == "Missing" || saved.State == "Blocked")
             {
+                FilePath = saved.FilePath;
+                // Older snapshots stored the root rather than the playlist directory.
+                if (!saved.Pick.HasValue && !String.IsNullOrEmpty(FilePath) && Path.IsPathRooted(FilePath) &&
+                    Path.GetFullPath(FilePath).StartsWith(Path.GetFullPath(Folder).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+                    Folder = Path.GetDirectoryName(Path.GetFullPath(FilePath));
+                if (!CheckFile()) { Selected = State == "Missing" && saved.State == "Missing" && saved.Pick == true; return; }
                 if (Title == Path.GetFileName(saved.FilePath)) Title = null; // Legacy snapshots stored the full filename.
                 End(saved.FilePath, null);
             }
             else if (saved.State == "Failed") End(null, saved.Error ?? L.T("Error"), (FailureKind)saved.Failure, saved.Raw);
             else if (saved.State == "Canceled") End(null, null);
             else Enqueue();
+            if (State != "Preview") Selected = saved.Pick ?? (State == "Queued" || (State == "Failed" && Failure == FailureKind.Transient));
         }
         public void Start()
         {
@@ -218,6 +243,7 @@ namespace Brisa
             else if (error != null)
             {
                 State = "Failed";
+                Selected = failure == FailureKind.Transient;
                 Failure = failure; RawError = raw; FailureMessage = error;
                 SetInfo(failure == FailureKind.Unavailable ? "No disponible" : failure == FailureKind.Transient ? "Error temporal" : "Error");
                 Detail = error + (String.IsNullOrWhiteSpace(raw) || raw == error ? "" : Environment.NewLine + raw) + Environment.NewLine + Url;
@@ -225,6 +251,7 @@ namespace Brisa
             else
             {
                 State = "Canceled";
+                Selected = false;
                 SetInfo("Cancelada", "  ·  " + Format);
             }
             Refresh();

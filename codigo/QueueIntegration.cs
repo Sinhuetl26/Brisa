@@ -28,7 +28,7 @@ namespace Brisa
                 if (state.Cards != null) foreach (var entry in state.Cards)
                 {
                     if (entry == null || !IsUrl(entry.Source) || entry.Items == null) continue;
-                    var card = new QueueCard(entry.Source, entry.Playlist) { Name = entry.Title, Expanded = entry.Expanded };
+                    var card = new QueueCard(entry.Source, entry.Playlist) { Batch = Math.Max(0, entry.Batch), Name = entry.Title, Expanded = entry.Expanded };
                     foreach (var saved in entry.Items)
                     {
                         if (saved == null || !IsUrl(saved.Url) || String.IsNullOrWhiteSpace(saved.Folder) ||
@@ -41,6 +41,7 @@ namespace Brisa
                         card.Tracks.Add(item);
                         items.Add(item);
                         item.Restore(saved);
+                        if (item.State == "Queued" && !item.Selected) item.Hold();
                         if (item.State == "Queued")
                         {
                             if (item.InspectPlaylist) lookups.AddLast(item);
@@ -56,7 +57,13 @@ namespace Brisa
                 }
                 resumeNeeded = pending.Count + lookups.Count > 0;
             }
-            catch (Exception error) { Notice(L.T("No se pudo abrir la cola guardada.") + " " + error.Message); }
+            catch (Exception error)
+            {
+                // Never overwrite a partially loaded snapshot on closing.
+                if (queueStore != null) queueStore.Dispose();
+                queueStore = null;
+                throw new IOException(L.T("No se pudo abrir la cola guardada."), error);
+            }
             queueSave.Tick += delegate { queueSave.Stop(); SaveQueue(); };
             View.Closed += delegate
             {
@@ -81,7 +88,7 @@ namespace Brisa
                 var state = new QueueState();
                 foreach (var card in cards)
                 {
-                    var entry = new SavedCard { Source = card.Source, Title = card.Name, Playlist = card.IsPlaylist, Expanded = card.Expanded };
+                    var entry = new SavedCard { Batch = card.Batch, Source = card.Source, Title = card.Name, Playlist = card.IsPlaylist, Expanded = card.Expanded };
                     foreach (var item in card.Tracks)
                     {
                         string status = item.State;
@@ -89,7 +96,7 @@ namespace Brisa
                         entry.Items.Add(new SavedItem {
                             Url = item.Url, Folder = item.Folder, Title = item.Title, Audio = item.Audio, Quality = item.Quality,
                             Inspect = item.InspectPlaylist, TrackIndex = item.TrackIndex, Prefix = item.Prefix,
-                            State = status, Selected = item.Selected, FilePath = item.FilePath,
+                            State = status, Pick = status == "Queued" && pauseAtExit.Contains(item) ? true : item.Selected, Shared = item.Shared, AutoShared = item.AutoShared, Selected = item.Selected, FilePath = item.FilePath,
                             Error = item.FailureMessage, Raw = item.RawError, Failure = (int)item.Failure
                         });
                     }
@@ -101,7 +108,7 @@ namespace Brisa
             catch (Exception error) { Notice(L.T("No se pudo guardar la cola.") + " " + error.Message); }
         }
 
-        private static string MediaKey(string value, bool audio, int quality)
+        internal static string MediaKey(string value, bool audio, int quality)
         {
             var uri = new Uri(value);
             var video = Playlist.YoutubeVideoUrl(uri);
@@ -110,7 +117,7 @@ namespace Brisa
             return (audio ? "mp3:" : "mp4:") + quality.ToString(CultureInfo.InvariantCulture) + ":" + key;
         }
 
-        private string FindDownloaded(string url, bool audio, int quality, string root)
+        private string FindDownloaded(string url, bool audio, int quality, string root, string source = null, string prefix = null)
         {
             try
             {
@@ -120,8 +127,15 @@ namespace Brisa
                 for (int i = downloadHistory.Count - 1; i >= 0; i--)
                 {
                     var entry = downloadHistory[i];
-                    if (entry.Key == key && Path.IsPathRooted(entry.Path) && File.Exists(entry.Path) &&
-                        Path.GetFullPath(entry.Path).StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return entry.Path;
+                    if (entry.Key != key || !Path.IsPathRooted(entry.Path) ||
+                        !Path.GetFullPath(entry.Path).StartsWith(folder, StringComparison.OrdinalIgnoreCase)) continue;
+                    // New records store the intended source and playlist position. Legacy records
+                    // may only match an exact direct destination, never a different subfolder.
+                    if (source != null && (entry.Source != source || entry.Prefix != prefix)) continue;
+                    if (!String.Equals(Path.GetExtension(entry.Path), audio ? ".mp3" : ".mp4", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (source == null && !String.Equals(Path.GetDirectoryName(entry.Path),
+                        folder.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) continue;
+                    return entry.Path;
                 }
             }
             catch (ArgumentException) { }
@@ -134,7 +148,7 @@ namespace Brisa
             if (String.IsNullOrEmpty(path) || item.InspectPlaylist) return;
             string key = MediaKey(item.Url, item.Audio, item.Quality);
             downloadHistory.RemoveAll(h => h.Key == key && String.Equals(h.Path, path, StringComparison.OrdinalIgnoreCase));
-            downloadHistory.Add(new SavedDownload { Key = key, Path = path });
+            downloadHistory.Add(new SavedDownload { Key = key, Path = path, Source = item.Card.IsPlaylist ? item.Card.Source : null, Prefix = item.Prefix });
         }
 
         private void StartSelected(QueueCard card)

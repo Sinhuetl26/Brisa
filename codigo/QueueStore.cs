@@ -179,6 +179,7 @@ namespace Brisa
 
     public sealed class SavedCard
     {
+        public int Batch { get; set; }
         public string Source { get; set; }
         public string Title { get; set; }
         public bool Playlist { get; set; }
@@ -199,6 +200,9 @@ namespace Brisa
         public string Prefix { get; set; }
         public bool Audio { get; set; }
         public bool Inspect { get; set; }
+        public bool? Pick { get; set; }
+        public bool Shared { get; set; }
+        public bool AutoShared { get; set; }
         public bool Selected { get; set; }
         public int Quality { get; set; }
         public int TrackIndex { get; set; }
@@ -207,6 +211,8 @@ namespace Brisa
 
     public sealed class SavedDownload
     {
+        public string Source { get; set; }
+        public string Prefix { get; set; }
         public string Key { get; set; }
         public string Path { get; set; }
     }

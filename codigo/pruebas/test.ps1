@@ -1,4 +1,4 @@
-param([string]$Source = (Split-Path -Parent $PSScriptRoot))
+param([switch]$Batch, [string]$Source = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 $sourcePath = (Resolve-Path -LiteralPath $Source).Path
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -16,10 +16,14 @@ foreach ($name in 'Main.xaml','Landscape.xaml','brisa.ico','i18n.tsv') {
     $compile += "/resource:$file,$name"
 }
 $compile += (Get-ChildItem -LiteralPath $sourcePath -File -Filter '*.cs').FullName
-$compile += Join-Path $PSScriptRoot 'Test.cs'
+if ($Batch) {
+    $compile = $compile -replace '/main:Test','/main:BatchTest'
+    $compile += Join-Path $PSScriptRoot 'BatchTest.cs'
+} else { $compile += Join-Path $PSScriptRoot 'Test.cs' }
 & (Join-Path $framework 'csc.exe') @compile
 if ($LASTEXITCODE -ne 0) { exit 2 }
 
+if ($Batch) { & $exe; exit $LASTEXITCODE }
 $response = $null
 try {
     $request = [System.Net.HttpWebRequest]::Create('http://127.0.0.1:43829/Prueba.mp4')

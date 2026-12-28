@@ -29,6 +29,7 @@ namespace Brisa
         {
             if (e.PropertyName != "Selected") return;
             ScheduleQueueSave();
+            QueueBatchRefresh();
             UpdatePreviewButton();
         }
 

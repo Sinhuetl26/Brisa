@@ -1,5 +1,5 @@
 #requires -Version 5.1
-param([string]$Output = (Join-Path $PSScriptRoot '..\Brisa.exe'))
+param([switch]$Revision, [string]$Output = (Join-Path $PSScriptRoot '..\Brisa.exe'))
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $net = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -10,6 +10,7 @@ if (!(Test-Path -LiteralPath 'brisa.ico')) {
     & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'icono.ps1')
     if ($LASTEXITCODE) { throw 'Error al generar el icono.' }
 }
+if ($Revision) { $refs += "/define:REVISION" }
 & "$net\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 @refs "/out:$Output" /win32icon:brisa.ico /resource:brisa.ico /resource:Main.xaml /resource:Landscape.xaml /resource:i18n.tsv *.cs
 if ($LASTEXITCODE) { throw 'No se pudo compilar Brisa.' }
 Write-Host (Resolve-Path -LiteralPath $Output)

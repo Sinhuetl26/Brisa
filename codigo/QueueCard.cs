@@ -46,6 +46,7 @@ namespace Brisa
             if (handler != null) handler(this, new PropertyChangedEventArgs("Cover"));
         }
         public event PropertyChangedEventHandler PropertyChanged;
+        public int Batch { get; set; }
         public string Source { get; private set; }
         public bool IsPlaylist { get; private set; }
         public string Name { get; set; }

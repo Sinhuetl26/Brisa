@@ -10,6 +10,7 @@ namespace Brisa
     internal sealed class UiOptions
     {
         private static readonly string PathName = Path.Combine(Bootstrap.Data, "apariencia-idioma.txt");
+        public int Parallel = 10;
         public int Language;
         public string Theme = "system";
         public bool Installed;
@@ -58,7 +59,8 @@ namespace Brisa
         private readonly Window window;
         private readonly StackPanel panel;
         private readonly TextBlock heading, hint, languageLabel, themeLabel, installLabel, note;
-        private readonly ComboBox language, theme, install;
+        private readonly ComboBox language, theme, install, parallel;
+        private readonly TextBlock limitLabel;
         private readonly Button apply, cancel;
         private readonly bool first, offerInstall;
         private bool refreshing;
@@ -86,6 +88,9 @@ namespace Brisa
             panel.Children.Add(hint);
             languageLabel = Label(); language = Choice(); language.ItemsSource = L.Names;
             themeLabel = Label(); theme = Choice();
+            limitLabel = Label(); parallel = Choice();
+            for (int n = 1; n <= 25; n++) parallel.Items.Add(n);
+            parallel.SelectedIndex = current.Parallel - 1;
             installLabel = Label(); install = Choice();
             if (!offerInstall) { installLabel.Visibility = Visibility.Collapsed; install.Visibility = Visibility.Collapsed; }
             note = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
@@ -99,6 +104,8 @@ namespace Brisa
             actions.Children.Add(cancel); actions.Children.Add(apply);
             apply.Click += delegate { window.DialogResult = true; };
             language.SelectedIndex = current.Language;
+            theme.ItemsSource = ThemeCodes;
+            install.ItemsSource = new[] { "portable", "install" };
             theme.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeCodes, current.Theme));
             install.SelectedIndex = current.Installed ? 1 : 0;
             Refresh(null, null);
@@ -125,6 +132,8 @@ namespace Brisa
             window.Title = tr(first ? "Bienvenido a Brisa" : "Configuración");
             heading.Text = window.Title;
             hint.Text = tr(first ? "Elige cómo quieres usar Brisa" : offerInstall ? "Idioma, apariencia e instalación" : "Cambiar el idioma y la apariencia");
+            limitLabel.Text = tr("Descargas simultáneas");
+            System.Windows.Automation.AutomationProperties.SetName(parallel, limitLabel.Text);
             languageLabel.Text = tr("Idioma"); themeLabel.Text = tr("Apariencia"); installLabel.Text = tr("Instalación");
             theme.ItemsSource = new[] { tr("Sistema"), tr("Claro"), tr("Oscuro") };
             theme.SelectedIndex = t;
@@ -141,6 +150,7 @@ namespace Brisa
         public bool Show(UiOptions options)
         {
             if (window.ShowDialog() != true) return false;
+            options.Parallel = 1 + parallel.SelectedIndex;
             options.Language = Math.Max(0, language.SelectedIndex);
             options.Theme = ThemeCodes[Math.Max(0, theme.SelectedIndex)];
             if (offerInstall) options.Installed = install.SelectedIndex == 1;
