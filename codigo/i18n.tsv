@@ -195,3 +195,14 @@ No se puede leer el archivo.	Cannot read the file.	无法读取文件。	Datei n
 ¿Usar una sola copia para {0} pistas compartidas?	Use a single copy for {0} shared tracks?	{0} 首共用曲目只保存一份？	Nur eine Kopie für {0} gemeinsame Titel speichern?	Une seule copie pour {0} pistes partagées ?	Usar uma cópia para {0} faixas compartilhadas?
 Revisa Compartidas para elegir otras copias.	Review Shared to choose additional copies.	在共用列表中选择其他副本。	Weitere Kopien unter Geteilt auswählen.	Choisissez les autres copies dans Partagées.	Escolha outras cópias em Compartilhadas.
 El destino ya está en uso por otro lote.	Another batch is using this destination.	另一个批次正在使用该位置。	Ein anderer Stapel verwendet dieses Ziel.	Un autre lot utilise cette destination.	Outro lote está usando este destino.
+Acceso rechazado	Access denied	访问被拒绝	Zugriff verweigert	Accès refusé	Acesso recusado
+Archivo local	Local file	本地文件	Lokale Datei	Fichier local	Arquivo local
+Reintentando	Retrying	正在重试	Erneuter Versuch	Nouvelle tentative	Tentando de novo
+Protegido por DRM	DRM protected	受 DRM 保护	DRM-geschützt	Protégé par DRM	Protegido por DRM
+Comprobar y reintentar	Check and retry	检查并重试	Prüfen und wiederholen	Vérifier et réessayer	Verificar e tentar novamente
+Tengo autorización para acceder a este contenido	I have permission to access this content	我有权访问此内容	Ich darf auf diesen Inhalt zugreifen	Je suis autorisé à accéder à ce contenu	Tenho autorização para acessar este conteúdo
+El acceso sigue rechazado. No se reintentará.	Access still denied. No more retries.	仍然拒绝访问。不会再重试。	Zugriff weiterhin verweigert. Keine weiteren Versuche.	Accès toujours refusé. Fin des tentatives.	Acesso ainda recusado. Sem novas tentativas.
+Comprueba la disponibilidad y tus permisos. Solo se permite un reintento.	Check availability and permissions. One retry allowed.	请检查可用性和权限。仅可重试一次。	Verfügbarkeit und Berechtigung prüfen. Ein Versuch möglich.	Vérifiez la disponibilité et vos droits. Un seul nouvel essai.	Verifique a disponibilidade e suas permissões. Apenas uma nova tentativa.
+Se omitió esta pista. La cola continúa.	Track skipped. Queue continues.	已跳过此曲目，队列继续。	Titel übersprungen. Warteschlange läuft weiter.	Piste ignorée. La file continue.	Faixa ignorada. A fila continua.
+Revisa el espacio y los permisos de escritura.	Check free space and write permissions.	请检查可用空间和写入权限。	Speicherplatz und Schreibrechte prüfen.	Vérifiez l’espace et les droits d’écriture.	Verifique o espaço e as permissões de gravação.
+Comprueba la conexión y vuelve a intentarlo más tarde.	Check your connection and try again later.	请检查连接并稍后重试。	Verbindung prüfen und später erneut versuchen.	Vérifiez la connexion et réessayez plus tard.	Verifique a conexão e tente mais tarde.

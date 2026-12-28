@@ -83,6 +83,8 @@ namespace Brisa
             }
         }
         public int TrackIndex { get; set; }
+        public bool AccessRetried { get; set; }
+        public int TrackTotal { get; set; }
         public string Prefix { get; set; }
         public QueueCard Card { get; set; }
         public string Folder { get; private set; }
@@ -195,11 +197,22 @@ namespace Brisa
                 if (Title == Path.GetFileName(saved.FilePath)) Title = null; // Legacy snapshots stored the full filename.
                 End(saved.FilePath, null);
             }
-            else if (saved.State == "Failed") End(null, saved.Error ?? L.T("Error"), (FailureKind)saved.Failure, saved.Raw);
+            else if (saved.State == "Failed")
+            {
+                var kind = DownloadFailure.Classify(saved.Raw ?? saved.Error);
+                End(null, saved.Error ?? L.T("Error"), kind == FailureKind.Other ? (FailureKind)saved.Failure : kind, saved.Raw);
+            }
             else if (saved.State == "Canceled") End(null, null);
             else Enqueue();
             if (State != "Preview") Selected = saved.Pick ?? (State == "Queued" || (State == "Failed" && Failure == FailureKind.Transient));
         }
+        internal void Backoff(int seconds)
+        {
+            SetInfo("Reintentando", " · " + seconds + " s");
+            Percent = "";
+            Refresh();
+        }
+
         public void Start()
         {
             Stop = new CancellationTokenSource();

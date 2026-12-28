@@ -127,7 +127,7 @@ public static class Test
         string probe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                     "Brisa", "tools", "ffprobe.exe");
         var start = new ProcessStartInfo(probe,
-            "-v error -show_entries stream=codec_type,codec_name:format=format_name -of default=nw=1 \"" + path + "\"")
+            "-v error -show_entries stream=codec_type,codec_name:format=format_name:format_tags=track,artist,album -of default=nw=1 \"" + path + "\"")
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true
         };
@@ -136,6 +136,14 @@ public static class Test
             if (!p.WaitForExit(8000)) { p.Kill(); throw new TimeoutException("ffprobe"); }
             var info = p.StandardOutput.ReadToEnd();
             Check(p.ExitCode == 0 && info.Contains("codec_type=audio"), "Sin pista de audio: " + info);
+            if (audio)
+            {
+                string tag = info.Split('\r','\n').FirstOrDefault(s=>s.StartsWith("TAG:track="));
+                string expected = item.TrackIndex == 0 ? null : "TAG:track=" + item.TrackIndex +
+                    (item.TrackTotal>0 ? "/" + item.TrackTotal : "");
+                Check(tag==expected && !info.Contains("TAG:artist=") && !info.Contains("TAG:album="),info);
+                Console.WriteLine("ID3 " + Path.GetFileName(path) + " " + (tag ?? "no track"));
+            }
             Check(audio
                 ? info.Contains("codec_name=mp3") && info.Contains("format_name=mp3") && !info.Contains("codec_type=video")
                 : info.Contains("codec_type=video") && info.Contains("mp4"),
@@ -476,8 +484,66 @@ public static class Test
             "503 incorrecto");
         Check(Brisa.DownloadFailure.Classify("This video is no longer available due to a copyright claim") == Brisa.FailureKind.Unavailable,
             "copyright incorrecto");
-        Check(Brisa.DownloadFailure.Classify("HTTP Error 403: Forbidden") == Brisa.FailureKind.Other, "403 genérico incorrecto.");
+        Check(Brisa.DownloadFailure.Classify("HTTP Error 403: Forbidden") == Brisa.FailureKind.Forbidden, "403 genérico incorrecto.");
         Console.WriteLine("OK restauración manual, estado final guardado y clasificación de errores.");
+    }
+
+    static async Task ErrorFlow()
+    {
+        string root=Directory.CreateDirectory(Path.Combine(folder,"errors")).FullName;
+        var ui = new Brisa.MainWindow(root,Path.Combine(root,"store"));
+        var win = ui.View;
+        win.WindowStartupLocation=WindowStartupLocation.Manual;
+        win.Left=win.Top=-30000;
+        win.ShowInTaskbar=win.ShowActivated=false;
+        win.Show();
+        Action<string> press = name=>{
+            var b=(Button)win.FindName(name);
+            Check(b.IsEnabled && b.Visibility==Visibility.Visible,name);
+            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,b));
+        };
+        var links=(TextBox)win.FindName("Links");
+        links.Text=String.Join("\n",new[]{"Once","Deny","Busy","Always","Prueba"}.Select(n=>BaseUrl+n+".mp4"));
+        press("Download");press("BatchAction");
+        var data=ui.Snapshot();
+        await Wait("local errors",()=>data.All(t=>t.Finished),90);
+        foreach(var i in data) Console.WriteLine("Fixture "+i.Url+" "+i.State+" "+i.Failure+" "+i.RawError);
+        Check(data.Length==5 && data[2].State=="Done" && data[3].Failure==Brisa.FailureKind.Transient && data[4].State=="Done","503 or queue");
+        foreach(var t in data.Take(2))
+        {
+            Check(t.Failure==Brisa.FailureKind.Forbidden && !Brisa.Batch.CanPick(t),"403 bulk");
+            ui.ShowProblem(t);
+            var retry=(Button)win.FindName("RetryProblem");
+            Check(!retry.IsEnabled,"403 unconfirmed");
+            var check=(CheckBox)win.FindName("Authorized");
+            check.IsChecked=true;
+            check.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,check));
+            press("RetryProblem");
+            await Wait("authorized",()=>t.Finished,40);
+        }
+        Check(data[0].State=="Done" && data[1].Failure==Brisa.FailureKind.Forbidden,"403 results");
+        ui.ShowProblem(data[1]);
+        Check(((Button)win.FindName("RetryProblem")).Visibility==Visibility.Collapsed,"403 limit");
+        press("DismissProblem");
+        press("AddBatch");
+        links.Text=BaseUrl+"Stop.mp4";
+        press("Download");press("BatchAction");
+        var stop=ui.Snapshot().Last();
+        await Wait("backoff",()=>stop.Info.Contains("2 s"),35);
+        press("BatchAction");
+        await Wait("held",()=>stop.State=="Held",8);
+        using(var client=new System.Net.WebClient())
+        {
+            client.Proxy=null;
+            string counts=client.DownloadString(BaseUrl+"counts");
+            Console.WriteLine(counts);
+            Check(counts.Contains("\"/Deny.mp4\":2") && counts.Contains("\"/Always.mp4\":3") && counts.Contains("\"/Stop.mp4\":1"),counts);
+        }
+        ui.SaveQueue();win.Close();
+        var again=new Brisa.MainWindow(root,Path.Combine(root,"store"));
+        Check(again.Snapshot()[1].AccessRetried,"403 persisted");
+        again.View.Close();
+        Console.WriteLine("OK 403 manual once, 503 bounded, stop and persistence");
     }
 
     static async Task CompactFlow()
@@ -522,6 +588,31 @@ public static class Test
         Check(restored.Count(i=>i.State=="Done")==2 && restored.Last().State=="Held" &&
             restored.Last().Selected && restored.Select(i=>i.Card.Batch).Distinct().Count()==3,"compact restart");
         reopened.View.Close();
+        var album = new Brisa.MainWindow(root, Path.Combine(root,"album-state"));
+        win = album.View;
+        win.WindowStartupLocation = WindowStartupLocation.Manual;
+        win.ShowInTaskbar = win.ShowActivated = false;
+        win.Left = win.Top = -30000;
+        win.Show();
+        ((RadioButton)win.FindName("Audio")).IsChecked=true;
+        ((TextBox)win.FindName("Links")).Text=BaseUrl+"playlist/album.html";
+        press("Download");
+        await Wait("ID3 preview",()=>album.Snapshot().Length==23,40);
+        var list=album.Snapshot();
+        int[] positions={1,2,4,23};
+        foreach(var t in list) t.Selected=positions.Contains(t.TrackIndex);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        press("BatchAction");
+        var chosen=list.Where(t=>positions.Contains(t.TrackIndex)).ToArray();
+        await Wait("ID3 playlist",()=>chosen.All(t=>t.Finished),90);
+        Check(chosen.Select(t=>t.TrackIndex).SequenceEqual(positions),"track positions");
+        foreach(var t in chosen)
+        {
+            Check(t.TrackTotal==23 && t.State=="Done" && Path.GetFileName(t.FilePath).StartsWith(t.TrackIndex.ToString("00")+" - "),t.Info);
+            VerifyMedia(t,true);
+        }
+        Check(Directory.GetFiles(chosen[0].Folder,"*.mp3").Length==4,"ID3 selection");
+        win.Close();
         Console.WriteLine("OK compact WPF MP4 MP3, stop, navigation and three persisted batches");
     }
 
@@ -547,7 +638,7 @@ public static class Test
                 {""url"":""https://example.com/3"",""playlist_index"":3},
                 {""url"":""https://example.com/4""}]}";
             var ordered = Brisa.Playlist.Parse(orderedJson, System.Threading.CancellationToken.None);
-            Check(ordered.Positions.SequenceEqual(new[] {3, 4, 7}) &&
+            Check(ordered.TrackTotal==105 && ordered.Positions.SequenceEqual(new[] {3, 4, 7}) &&
                 ordered.FilePrefix(0) == "003 - " && ordered.FilePrefix(2) == "007 - ", "Se perdió posición o número original.");
             Check(Brisa.Playlist.InspectionUrl(new Uri("https://youtu.be/jNQXAC9IVRw?si=a&list=PLDemo")).AbsoluteUri ==
                 "https://www.youtube.com/playlist?list=PLDemo", "El enlace mixto dejó de detectar la playlist.");
@@ -568,6 +659,7 @@ public static class Test
             Check(app.ParallelLimit == 10, "Equilibrado no tiene 10");
             Find<ComboBox>("Parallel").SelectedIndex = 24;
             Check(app.ParallelLimit == 25 && Find<ComboBox>("Parallel").Items.Count == 25, "Tope incorrecto");
+            if (Environment.GetEnvironmentVariable("BRISA_ERRORS_ONLY") == "1") { await ErrorFlow(); exitCode=0; return; }
             if (Environment.GetEnvironmentVariable("BRISA_ONLY_MIX") != "1")
             {
                 if (Environment.GetEnvironmentVariable("BRISA_QUEUE_FOCUS") != "1") { await RunTests(); await ParallelTest(); }
@@ -576,6 +668,7 @@ public static class Test
             if (Environment.GetEnvironmentVariable("BRISA_STRESS_180") == "1") await AllDirect180();
             await MixedPreviewAndTrashTest();
             await CompactFlow();
+            await ErrorFlow();
             Console.WriteLine("OK: todas las pruebas.");
             exitCode = 0;
             GC.KeepAlive(app);

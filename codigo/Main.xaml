@@ -494,12 +494,15 @@
           <Setter Property="Template">
             <Setter.Value>
               <ControlTemplate TargetType="CheckBox">
-                <Grid Background="Transparent" Width="24" Height="26">
+                <StackPanel Orientation="Horizontal" Background="Transparent">
+                <Grid Width="24" Height="26">
                   <Border x:Name="Box" CornerRadius="4" BorderThickness="1" Width="15" Height="15" BorderBrush="{DynamicResource Muted}"/>
                   <Path x:Name="Mark" Stroke="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" StrokeThickness="1.8" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,4 L3,7 L9,0" Visibility="Collapsed"/>
                   <Border x:Name="Dash" Width="9" Height="2" Background="{DynamicResource Teal}" Visibility="Collapsed"/>
                   <Border x:Name="Ring" CornerRadius="6" BorderThickness="1" Width="21" Height="21" BorderBrush="{DynamicResource Teal}" Visibility="Hidden"/>
                 </Grid>
+                <ContentPresenter VerticalAlignment="Center"/>
+                </StackPanel>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsChecked" Value="True">
                     <Setter TargetName="Box" Property="Background" Value="{DynamicResource Teal}"/>
@@ -555,7 +558,7 @@
       </Grid.Resources>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
       <DockPanel Margin="14,8,14,4">
         <Button DockPanel.Dock="Right" x:Name="AddBatch" Content="Nuevo lote"/>
@@ -633,7 +636,20 @@
           </ListBox>
         </DockPanel>
       </Grid>
-      <Border Grid.Row="4" Background="#F5F8F9" Padding="13,8">
+      <Border Grid.Row="4" x:Name="Problem" Background="White" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Padding="14,8" Visibility="Collapsed">
+        <StackPanel>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" x:Name="DismissProblem" Content="Cerrar"/>
+            <Button DockPanel.Dock="Right" x:Name="RetryProblem" Content="Reintentar" Foreground="{StaticResource Teal}"/>
+            <Button DockPanel.Dock="Right" x:Name="ProblemFolder" Content="Abrir carpeta"/>
+            <TextBlock x:Name="ProblemTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <TextBlock x:Name="ProblemHint" TextWrapping="Wrap" Margin="0,2,0,3"/>
+          <CheckBox x:Name="Authorized" Margin="0,3,0,6" HorizontalAlignment="Left" Foreground="{StaticResource Ink}"/>
+          <TextBox x:Name="Technical" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="56" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="#F5F8F9" Foreground="{StaticResource Muted}" FontSize="12" Padding="5,3"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Row="5" Background="#F5F8F9" Padding="13,8">
         <DockPanel>
           <Button x:Name="BatchAction" DockPanel.Dock="Right" Background="#006E64" Foreground="White" Height="38" Padding="16,4" Margin="8,0,0,0"/>
           <Button x:Name="BatchFolder" Content="Abrir carpeta" DockPanel.Dock="Right"/>

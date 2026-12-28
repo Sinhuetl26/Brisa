@@ -206,6 +206,8 @@ namespace Brisa
         public bool Selected { get; set; }
         public int Quality { get; set; }
         public int TrackIndex { get; set; }
+        public bool AccessRetried { get; set; }
+        public int TrackTotal { get; set; }
         public int Failure { get; set; }
     }
 

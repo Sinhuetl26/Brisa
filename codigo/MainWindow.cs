@@ -451,6 +451,7 @@ namespace Brisa
                 var track = new Item(playlist.Links[i], destination, marker.Audio, marker.Quality);
                 track.SetPreviewTitle(playlist.Titles[i]);
                 track.TrackIndex = playlist.Positions[i];
+                track.TrackTotal = playlist.TrackTotal;
                 track.Prefix = playlist.FilePrefix(i);
                 track.Card = group;
                 track.AsPreview(FindDownloaded(track.Url, track.Audio, track.Quality, marker.Folder, marker.Card.Source, track.Prefix));
@@ -478,29 +479,55 @@ namespace Brisa
             var cancel = item.Stop;
             string path = null, error = null, raw = null;
             FailureKind kind = FailureKind.Other;
-            try
+            for (int attempt = 0; ; attempt++)
             {
-                if (item.InspectPlaylist)
+                try
                 {
-                    var playlist = await Task.Factory.StartNew(() => new Downloader().Inspect(item.Url, cancel.Token),
-                        cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-                    cancel.Token.ThrowIfCancellationRequested();
-                    ExpandPlaylist(item, playlist);
-                }
-                else
-                {
-                    Action<string> onLine = line => View.Dispatcher.BeginInvoke(new Action(delegate
+                    if (attempt > 0)
                     {
-                        if (item.Stop == cancel) { item.Report(line); if (!item.Card.IsPlaylist) item.Card.Refresh(); }
-                    }));
-                    path = await Task.Factory.StartNew(
-                        () => new Downloader().Run(item.Url, item.Folder, item.Audio, item.Quality, onLine, cancel.Token, item.Prefix),
-                        cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                        int seconds = 1 << attempt;
+                        item.Backoff(seconds);
+                        await Task.Delay(seconds * 1000, cancel.Token);
+                    }
+                    cancel.Token.ThrowIfCancellationRequested();
+                    if (item.InspectPlaylist)
+                    {
+                        var playlist = await Task.Factory.StartNew(() => new Downloader().Inspect(item.Url, cancel.Token),
+                            cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                        cancel.Token.ThrowIfCancellationRequested();
+                        ExpandPlaylist(item, playlist);
+                    }
+                    else
+                    {
+                        Action<string> onLine = line => View.Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            if (item.Stop == cancel) { item.Report(line); if (!item.Card.IsPlaylist) item.Card.Refresh(); }
+                        }));
+                        path = await Task.Factory.StartNew(
+                            () => new Downloader().Run(item.Url, item.Folder, item.Audio, item.Quality, onLine, cancel.Token, item.Prefix, item.TrackIndex, item.TrackTotal),
+                            cancel.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                    }
                 }
+                catch (OperationCanceledException) { }
+                catch (DownloadFailure e)
+                {
+                    if (e.Kind == FailureKind.Transient && attempt < 2 && !item.AccessRetried)
+                        continue;
+                    error = e.Message; raw = e.Raw; kind = e.Kind;
+                }
+                catch (Exception e)
+                {
+                    error = raw = e.Message;
+                    if (e is UnauthorizedAccessException || e is IOException)
+                    {
+                        kind = FailureKind.Local;
+                        int code = e.HResult & 65535;
+                        if (code == 112 || code == 39) error = L.T("No hay espacio en el disco");
+                        if (e is UnauthorizedAccessException) error = L.T("Permiso denegado");
+                    }
+                }
+                break;
             }
-            catch (OperationCanceledException) { }
-            catch (DownloadFailure e) { error = e.Message; raw = e.Raw; kind = e.Kind; }
-            catch (Exception e) { error = e.Message; }
             item.End(path, error, kind, raw);
             RecordDownload(item, path);
             if (item.InspectPlaylist && item.State == "Failed") item.Card.Name = "No se pudo leer la lista";
@@ -548,7 +575,16 @@ namespace Brisa
             }
             else if (item.Finished)
             {
-                if (item.Failure != FailureKind.Unavailable) Enqueue(item);
+                if (item.State == "Failed" && !Batch.CanPick(item))
+                {
+                    UseCards(false);
+                    batchId = item.Card.Batch;
+                    composing = false;
+                    ChangeFilter("all");
+                    ShowDetails(item);
+                    return;
+                }
+                Enqueue(item);
             }
             else CancelItem(item);
             Dispatch();

@@ -34,7 +34,7 @@ namespace Brisa
                         if (saved == null || !IsUrl(saved.Url) || String.IsNullOrWhiteSpace(saved.Folder) ||
                             !Path.IsPathRooted(saved.Folder)) continue;
                         var item = new Item(saved.Url, saved.Folder, saved.Audio, saved.Quality) {
-                            InspectPlaylist = saved.Inspect, TrackIndex = saved.TrackIndex, Prefix = saved.Prefix ?? "",
+                            InspectPlaylist = saved.Inspect, TrackIndex = saved.TrackIndex, TrackTotal = saved.TrackTotal, AccessRetried = saved.AccessRetried, Prefix = saved.Prefix ?? "",
                             Selected = saved.Selected, Card = card
                         };
                         item.SetPreviewTitle(saved.Title);
@@ -95,7 +95,7 @@ namespace Brisa
                         if (status == "Active" || (status == "Canceled" && pauseAtExit.Contains(item))) status = "Queued";
                         entry.Items.Add(new SavedItem {
                             Url = item.Url, Folder = item.Folder, Title = item.Title, Audio = item.Audio, Quality = item.Quality,
-                            Inspect = item.InspectPlaylist, TrackIndex = item.TrackIndex, Prefix = item.Prefix,
+                            Inspect = item.InspectPlaylist, TrackIndex = item.TrackIndex, TrackTotal = item.TrackTotal, AccessRetried = item.AccessRetried, Prefix = item.Prefix,
                             State = status, Pick = status == "Queued" && pauseAtExit.Contains(item) ? true : item.Selected, Shared = item.Shared, AutoShared = item.AutoShared, Selected = item.Selected, FilePath = item.FilePath,
                             Error = item.FailureMessage, Raw = item.RawError, Failure = (int)item.Failure
                         });

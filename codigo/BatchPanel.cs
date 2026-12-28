@@ -27,6 +27,7 @@ namespace Brisa
         private void SetupBatchPanel()
         {
             rows = Find<ListBox>("Rows");
+            SetupProblems();
             batches = Find<ComboBox>("Batches");
             rows.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnRowAction));
             composing = items.Count == 0;
@@ -185,6 +186,7 @@ namespace Brisa
                 var next = filtered.Where(i => origin == null || Origin(i) == origin).ToArray();
                 bool one = origin != null || filtered.Select(Origin).Distinct().Take(2).Count() == 1;
                 foreach (var i in next) i.SetSingleOrigin(one);
+                if (problem != null && (!next.Contains(problem) || problem.State != "Failed")) CloseProblem();
                 if (!next.SequenceEqual(visible)) { visible = next; rows.ItemsSource = next; }
                 DrawOrigins(filtered, one);
                 CheckGroup(Find<CheckBox>("PickVisible"), next);
@@ -258,6 +260,7 @@ namespace Brisa
 
         private void ShowDetails(Item item)
         {
+            if (item.State == "Failed") { ShowProblem(item); return; }
             string detail = item.DisplayTitle + Environment.NewLine + item.Folder + Environment.NewLine +
                 item.AccessibleState + Environment.NewLine + item.Detail;
             if (item.Shared)

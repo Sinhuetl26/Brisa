@@ -17,6 +17,43 @@ internal static class BatchTest
     static void Assert(bool ok, string name) { if (!ok) throw new Exception(name); }
     static readonly string dir = Path.Combine(Path.GetTempPath(), "Brisa-Lote-" + Guid.NewGuid().ToString("N"));
     static Window view;
+    static string Tool(string name, string args)
+    {
+        string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Brisa","tools",name+".exe");
+        using(var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,args)
+            { UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true }))
+        {
+            string result=p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            Assert(p.ExitCode==0,name);
+            return result.Trim();
+        }
+    }
+
+    static void CheckTrack()
+    {
+        foreach(int version in new[]{3,4})
+        {
+            string path=Path.Combine(dir,"clip"+version+".mp3");
+            string quoted="\""+path+"\"";
+            Tool("ffmpeg","-v error -nostdin -f lavfi -i sine=frequency=440:duration=1 -id3v2_version "+version+
+                " -metadata track=9 -metadata title=Test -metadata comment=Fixture "+quoted);
+            string packets="-v error -show_packets -show_data_hash sha256 -show_entries packet=data_hash -of csv=p=0 "+quoted;
+            string before=Tool("ffprobe",packets);
+            var stamp=File.GetLastWriteTimeUtc(path);
+            foreach(int total in new[]{23,0})
+            {
+                Mp3Track.WriteStaged(path,4,total,CancellationToken.None);
+                string tags=Tool("ffprobe","-v error -show_entries format_tags=track,title,comment -of default=nw=1 "+quoted);
+                Assert(tags.Split('\r','\n').Contains("TAG:track="+(total==0?"4":"4/23")) &&
+                    tags.Contains("TAG:title=Test") && tags.Contains("TAG:comment=Fixture"),tags);
+                Assert(File.GetLastWriteTimeUtc(path)==stamp && before.Length>0 && Tool("ffprobe",packets)==before,"audio or timestamp");
+                Console.WriteLine("OK ID3v2."+version+" audio + timestamp "+tags.Replace("\n"," "));
+            }
+        }
+    }
+
     static void Render(string name, double scale = 2)
     {
         view.UpdateLayout();
@@ -67,6 +104,7 @@ internal static class BatchTest
                 return item;
             }).ToArray();
             var file = Path.Combine(dir, "clip.mp4");
+            CheckTrack();
             File.WriteAllText(file,"fixture");
             Assert(Batch.Probe(dir,file)=="Done","present");
             foreach (var item in mix.Skip(600).Take(60)) item.AsPreview(file);
@@ -119,7 +157,7 @@ internal static class BatchTest
                     int k=Math.Min(12,i/40);
                     string url="http://127.0.0.1:43829/Prueba.mp4?id="+i;
                     if(i%40==0 && k<12 || k==12) state.Cards.Add(new SavedCard { Source=url, Title=names[k], Playlist=k<12, Batch=7 });
-                    var entry = new SavedItem { Url=url, Folder=dir, TrackIndex=k==12?0:i%40+1,
+                    var entry = new SavedItem { Url=url, Folder=dir, TrackIndex=k==12?0:i%40+1, TrackTotal=k==12?0:40,
                         Title="Toma "+(i+1).ToString("000"), State=i<480?"Done":i<490?"Failed":"Queued",
                         FilePath=i>=480?null:i>=360&&i<363?busy:i==442||i==443?file+".missing":file,
                         Error=i>=480&&i<490?"Tiempo de espera agotado":null, Failure=(int)FailureKind.Transient };
@@ -159,7 +197,32 @@ internal static class BatchTest
                 var persisted = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength=32*1024*1024 }
                     .Deserialize<QueueState>(File.ReadAllText(Path.Combine(dir,"queue.json")));
                 Assert(persisted.Cards.SelectMany(c=>c.Items).Count(i=>i.State=="Missing" && i.Pick==true)==2, "save picks");
+                Assert(persisted.Cards.SelectMany(c=>c.Items).All(t=>t.TrackTotal==(t.TrackIndex>0?40:0)), "track total");
                 Assert(persisted.Cards.All(c=>c.Batch==7), "save batch");
+                var issue=items[484];
+                foreach(string raw in new[]{"HTTP Error 429", "HTTP Error 501", "connection reset", "timed out"})
+                    Assert(DownloadFailure.Classify(raw)==FailureKind.Transient,raw);
+                foreach(string raw in new[]{"copyright claim HTTP Error 403","Private video","DRM protected","Video unavailable","HTTP Error 401"})
+                {
+                    issue.End(null,raw,DownloadFailure.Classify(raw),raw);
+                    m.ShowProblem(issue);
+                    Assert(issue.Failure==FailureKind.Unavailable && !Batch.Wanted(issue) &&
+                        ((Button)view.FindName("RetryProblem")).Visibility==Visibility.Collapsed,raw);
+                }
+                foreach(string raw in new[]{"Permission denied","No space left on device"})
+                {
+                    issue.End(null,raw,DownloadFailure.Classify(raw),raw);
+                    m.ShowProblem(issue);
+                    Assert(issue.Failure==FailureKind.Local && !Batch.CanPick(issue) &&
+                        ((Button)view.FindName("ProblemFolder")).Visibility==Visibility.Visible,raw);
+                }
+                Render("Disco");
+                string deniedHttp="HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)";
+                issue.End(null,deniedHttp,DownloadFailure.Classify(deniedHttp),deniedHttp);
+                m.ShowProblem(issue);
+                Assert(((TextBox)view.FindName("Technical")).Text=="HTTP Error 403: Forbidden","duplicate diagnostic");
+                Render("Acceso-claro");Theme.Apply(view.Resources,"dark");Render("Acceso-oscuro");
+                Console.WriteLine("OK local, restricted, copyright, DRM, 403, 429, 5xx and timeout");
                 // Close the fixture without dispatching any network requests.
                 Click("CancelAll"); view.Close();
             }

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Brisa
 {
-    internal enum FailureKind { None, Transient, Unavailable, Other }
+    internal enum FailureKind { None, Transient, Unavailable, Other, Forbidden, Local }
 
     internal sealed class DownloadFailure : Exception
     {
@@ -36,20 +36,28 @@ namespace Brisa
                 detail = String.Join("\n", lines);
             }
 
-            if (Unavailable.IsMatch(detail)) return FailureKind.Unavailable;
+            if (Unavailable.IsMatch(detail) || Pattern(@"\b(?:drm|copyright (?:claim|strike|owner|holder|takedown)|blocked (?:in|by)|private content|subscription required|age.restricted|login required|sign in to|requires authentication|no longer available|geo.blocked|access restricted|premium.only|content removed)\b").IsMatch(detail))
+                return FailureKind.Unavailable;
 
             bool transientStatus = false;
-            bool manualStatus = false;
+            bool manualStatus = false, forbidden = false;
             foreach (Match match in Status.Matches(detail))
             {
                 switch (match.Groups["code"].Value)
                 {
-                    case "404": case "410": return FailureKind.Unavailable;
-                    case "408": case "429": case "500": case "502": case "503": case "504":
+                    case "401": case "404": case "410": case "451": return FailureKind.Unavailable;
+                    case "403": forbidden = true; break;
+                    case "408": case "429":
                         transientStatus = true; break;
-                    default: manualStatus = true; break;
+                    default:
+                        if (match.Groups["code"].Value.StartsWith("5")) transientStatus = true;
+                        else manualStatus = true;
+                        break;
                 }
             }
+            if (forbidden) return FailureKind.Forbidden;
+            if (Pattern(@"\b(?:disk full|no space left|not enough space|permission denied|access is denied|read.only file system|winerror (?:5|112)|errno (?:13|28))\b").IsMatch(detail))
+                return FailureKind.Local;
             if (manualStatus || Manual.IsMatch(detail)) return FailureKind.Other;
             if (transientStatus || Transient.IsMatch(detail)) return FailureKind.Transient;
             return FailureKind.Other;
@@ -58,7 +66,8 @@ namespace Brisa
         internal static string Reason(string raw)
         {
             if (String.IsNullOrWhiteSpace(raw)) return null;
-            if (Pattern(@"\bcopyright\b").IsMatch(raw)) return "Retirado por derechos de autor";
+            if (Pattern(@"\bdrm\b").IsMatch(raw)) return "Protegido por DRM";
+            if (Pattern(@"\bcopyright (?:claim|strike|owner|holder|takedown|report|infringement|grounds)\b").IsMatch(raw)) return "Retirado por derechos de autor";
             if (Pattern(@"\b(?:private video|video is private)\b").IsMatch(raw)) return "El vídeo es privado.";
             if (Pattern(@"\b(?:members.only|members\s+only)\b").IsMatch(raw)) return "Solo para miembros";
             if (Pattern(@"\b(?:not available in your country|not made this video available in your country)\b").IsMatch(raw))

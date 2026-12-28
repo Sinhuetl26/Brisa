@@ -72,7 +72,7 @@ namespace Brisa
         }
 
         public string Run(string url, string directory, bool audio, int quality,
-            Action<string> line, CancellationToken token, string prefix = "")
+            Action<string> line, CancellationToken token, string prefix = "", int trackIndex = 0, int trackTotal = 0)
         {
             token.ThrowIfCancellationRequested();
             if (prefix != null && prefix.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
@@ -117,6 +117,7 @@ namespace Brisa
                     !String.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase) ||
                     !File.Exists(file))
                     throw new IOException(L.T("yt-dlp no generó el archivo {0} esperado.", extension));
+                if (audio && trackIndex > 0) Mp3Track.WriteStaged(file, trackIndex, trackTotal, token);
                 return Publish(file, folder, prefix, token);
             }
             catch (Exception)
@@ -134,7 +135,7 @@ namespace Brisa
         private static List<string> BaseArguments()
         {
             return new List<string> {
-                YtDlp, "--ignore-config", "--no-plugin-dirs", "--js-runtimes",
+                YtDlp, "--ignore-config", "--retries", "0", "--fragment-retries", "0", "--extractor-retries", "0", "--abort-on-unavailable-fragments", "--no-plugin-dirs", "--js-runtimes",
                 File.Exists(Bootstrap.Node) ? "node:" + Bootstrap.Node : "node",
                 "--ffmpeg-location", Tools, "--encoding", "utf-8", "--color", "never"
             };

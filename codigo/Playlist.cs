@@ -17,6 +17,7 @@ namespace Brisa
         public readonly List<string> Titles = new List<string>();
 
         public readonly List<int> Positions = new List<int>();
+        public int TrackTotal { get; private set; }
         public int PositionWidth { get; private set; }
 
         public string FilePrefix(int index)
@@ -109,7 +110,8 @@ namespace Brisa
                 throw new InvalidOperationException(L.T("No se encontraron pistas en el enlace de lista."));
             var list = new Playlist { Title = Value(parsed, "title") };
             int ordinal = 0;
-            int lastPosition = ReadPosition(parsed, "playlist_count", 0);
+            int declared = ReadPosition(parsed, "playlist_count", 0);
+            int lastPosition = declared;
             foreach (object entry in (IEnumerable)raw)
             {
                 token.ThrowIfCancellationRequested();
@@ -132,13 +134,14 @@ namespace Brisa
                 list.Titles.Add(Value(item, "title"));
                 list.Positions.Add(position);
             }
+            if (declared >= Math.Max(lastPosition, ordinal)) list.TrackTotal = declared;
             list.PositionWidth = Math.Max(2, Math.Max(lastPosition, ordinal).ToString(CultureInfo.InvariantCulture).Length);
             if (list.Links.Count == 0)
                 throw new InvalidOperationException(L.T("La lista no devolvió pistas accesibles."));
             if (!list.Positions.SequenceEqual(list.Positions.OrderBy(position => position)))
             {
                 // OrderBy is stable: preserve extraction order for equal indices.
-                var ordered = new Playlist { Title = list.Title, PositionWidth = list.PositionWidth };
+                var ordered = new Playlist { Title = list.Title, PositionWidth = list.PositionWidth, TrackTotal = list.TrackTotal };
                 foreach (int i in Enumerable.Range(0, list.Positions.Count).OrderBy(i => list.Positions[i]))
                 {
                     ordered.Links.Add(list.Links[i]);

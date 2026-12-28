@@ -34,8 +34,17 @@ function makeFeed(n) { const suffix = n === 3 ? "?corta=1" : ""; return Buffer.f
   </item>`).join('\n')}
 </channel></rss>`); }
 
+const attempts = new Map();
 http.createServer((req, res) => {
-  const name = req.url.split('?')[0];
+  let name = req.url.split('?')[0];
+  if (name === '/counts') return res.end(JSON.stringify(Object.fromEntries(attempts)));
+  if (['/Once.mp4','/Deny.mp4','/Busy.mp4','/Always.mp4','/Stop.mp4'].includes(name)) {
+    const n = (attempts.get(name) || 0) + 1;
+    attempts.set(name,n);
+    if (name === '/Deny.mp4' || (name === '/Once.mp4' && n === 1)) return res.writeHead(403).end();
+    if (name === '/Always.mp4' || name === '/Stop.mp4' || (name === '/Busy.mp4' && n < 3)) return res.writeHead(503).end();
+    name = '/Prueba.mp4';
+  }
   if (name !== album && name !== '/Prueba.mp4' && name !== '/Lenta.mp4' && !tracks.includes(name)) {
     return res.writeHead(404).end();
   }

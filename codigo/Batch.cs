@@ -57,7 +57,7 @@ namespace Brisa
         {
             return i.State == "Preview" || i.State == "Queued" && !i.Dispatched || i.State == "Held" ||
                 i.State == "Missing" || i.State == "Canceled" ||
-                (i.State == "Failed" && i.Failure != FailureKind.Unavailable);
+                (i.State == "Failed" && i.Failure != FailureKind.Unavailable && i.Failure != FailureKind.Forbidden && i.Failure != FailureKind.Local);
         }
 
         internal static bool Wanted(Item i) { return CanPick(i) && i.Selected; }
@@ -101,7 +101,11 @@ namespace Brisa
                     case "Preview": return L.T(FilePath != null ? "Ya descargada" : Shared ? "Compartida" : "Nueva");
                     case "Done": return "✓";
                     case "Active": return String.IsNullOrEmpty(Percent) ? Info : Percent;
-                    case "Failed": return Info;
+                    case "Failed":
+                        if (Failure == FailureKind.Forbidden) return L.T("Acceso rechazado");
+                        if (Failure == FailureKind.Local) return L.T("Archivo local");
+                        if (Failure == FailureKind.Unavailable) return L.T("No disponible");
+                        return Info;
                     default: return Info;
                 }
             }
