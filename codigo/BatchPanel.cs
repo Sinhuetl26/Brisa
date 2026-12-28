@@ -211,7 +211,7 @@ namespace Brisa
                 int shown = inspect ? next.Count(i => i.InspectPlaylist && Batch.Wanted(i)) : CountJobs(next);
                 Find<Button>("AddBatch").Content = L.T(previews.Length > 0 ? "Volver a pegar" : "Nuevo lote");
                 Find<TextBlock>("SelectionCount").Visibility = ShowIf(busy || selected > 0 || data.Any(Batch.CanPick));
-                Find<TextBlock>("SelectionCount").Text = busy ? L.T("{0} en espera", data.Count(i => i.State == "Queued")) : selected == shown ? "" : L.T("Seleccionadas") + "  " + L.T("Visibles {0} · Fuera del filtro {1}", shown, selected - shown);
+                Find<TextBlock>("SelectionCount").Text = busy ? L.T("{0} en espera", data.Count(i => i.State == "Queued")) : selected == shown ? "" : L.T("{0} en vista · {1} fuera del filtro", shown, selected - shown);
                 Find<TextBlock>("Totals").Text = previews.Length > 0 ?
                     L.T("Pistas {0} · Nuevas {1}", data.Length, previews.Count(i => i.FilePath == null && !i.Shared)) :
                     L.T("{0} de {1} presentes", data.Count(i => i.State == "Done"), data.Count(i => i.State != "Skipped"));

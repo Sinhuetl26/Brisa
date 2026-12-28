@@ -101,12 +101,12 @@ namespace Brisa
                     case "Preview": return L.T(FilePath != null ? "Ya descargada" : Shared ? "Compartida" : "Nueva");
                     case "Done": return "✓";
                     case "Active": return String.IsNullOrEmpty(Percent) ? Info : Percent;
-                    case "Failed": return FailureMessage;
+                    case "Failed": return Info;
                     default: return Info;
                 }
             }
         }
-        public string AccessibleState { get { return State == "Done" ? L.T("Presente") : StatusText; } }
+        public string AccessibleState { get { return State == "Done" ? L.T("Presente") : State == "Failed" ? FailureMessage : StatusText; } }
         public bool Pickable { get { return Batch.CanPick(this); } }
         public BitmapSource RowThumbnail { get { return GetThumbnail(true); } }
         internal bool CheckFile()

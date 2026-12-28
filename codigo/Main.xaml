@@ -488,7 +488,71 @@
         </ListBox>
       </Grid>
     </Border>
-    <Grid Grid.Row="2" x:Name="BatchPanel" Background="White">
+    <Grid Grid.Row="2" x:Name="BatchPanel" Background="White" UseLayoutRounding="True" SnapsToDevicePixels="True">
+      <Grid.Resources>
+        <Style TargetType="CheckBox">
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="CheckBox">
+                <Grid Background="Transparent" Width="24" Height="26">
+                  <Border x:Name="Box" CornerRadius="4" BorderThickness="1" Width="15" Height="15" BorderBrush="{DynamicResource Muted}"/>
+                  <Path x:Name="Mark" Stroke="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" StrokeThickness="1.8" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,4 L3,7 L9,0" Visibility="Collapsed"/>
+                  <Border x:Name="Dash" Width="9" Height="2" Background="{DynamicResource Teal}" Visibility="Collapsed"/>
+                  <Border x:Name="Ring" CornerRadius="6" BorderThickness="1" Width="21" Height="21" BorderBrush="{DynamicResource Teal}" Visibility="Hidden"/>
+                </Grid>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource Teal}"/>
+                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Teal}"/>
+                    <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                  </Trigger>
+                  <Trigger Property="IsChecked" Value="{x:Null}">
+                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Teal}"/>
+                    <Setter TargetName="Dash" Property="Visibility" Value="Visible"/>
+                  </Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible"/></Trigger>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
+                  <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+        <ControlTemplate x:Key="PageArea" TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+        <Style TargetType="ScrollBar">
+          <Style.Triggers>
+            <Trigger Property="Orientation" Value="Vertical">
+              <Setter Property="Width" Value="14"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ScrollBar">
+                    <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+                      <Track.Style><Style TargetType="Track"><Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0"/></Trigger></Style.Triggers></Style></Track.Style>
+                      <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Template="{StaticResource PageArea}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+                      <Track.Thumb>
+                        <Thumb MinHeight="18">
+                          <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                              <Border Background="Transparent">
+                                <Border x:Name="Grip" Background="{DynamicResource Muted}" Opacity="0.65" Margin="4,2" CornerRadius="3"/>
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="1"/></Trigger>
+                                <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource Teal}"/></Trigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Thumb.Template>
+                        </Thumb>
+                      </Track.Thumb>
+                      <Track.IncreaseRepeatButton><RepeatButton Focusable="False" Template="{StaticResource PageArea}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+                    </Track>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Trigger>
+          </Style.Triggers>
+        </Style>
+      </Grid.Resources>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
@@ -516,7 +580,7 @@
         </Border>
         <DockPanel Grid.Column="1">
           <Grid DockPanel.Dock="Top" Height="34" Background="#F5F8F9">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.75*"/><ColumnDefinition Width="123"/><ColumnDefinition Width="68"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.75*"/><ColumnDefinition Width="123"/><ColumnDefinition Width="78"/></Grid.ColumnDefinitions>
             <CheckBox x:Name="PickVisible" VerticalAlignment="Center" HorizontalAlignment="Center" AutomationProperties.Name="Seleccionar visibles"/>
             <TextBlock Grid.Column="1" Text="#" VerticalAlignment="Center"/>
             <TextBlock Grid.Column="2" Text="Pista" VerticalAlignment="Center"/>
@@ -524,7 +588,7 @@
             <TextBlock Grid.Column="4" Text="Estado" VerticalAlignment="Center"/>
           </Grid>
           <ListBox x:Name="Rows" Background="White" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-            ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
+            ScrollViewer.VerticalScrollBarVisibility="Visible" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
             ScrollViewer.CanContentScroll="True" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Cola">
             <ListBox.ItemContainerStyle>
               <Style TargetType="ListBoxItem">
@@ -549,7 +613,7 @@
                 </Grid>
                 <TextBlock Grid.Column="3" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <TextBlock Grid.Column="4" Text="{Binding RowOrigin}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Margin="0,0,6,0" FontSize="12"/>
-                <TextBlock Grid.Column="5" x:Name="Status" Text="{Binding StatusText}" AutomationProperties.Name="{Binding AccessibleState}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock Grid.Column="5" x:Name="Status" ToolTip="{Binding AccessibleState}" Text="{Binding StatusText}" AutomationProperties.Name="{Binding AccessibleState}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="12"/>
                 <ProgressBar Grid.Column="5" x:Name="Progress" VerticalAlignment="Bottom" Height="3" Value="{Binding Progress,Mode=OneWay}" Maximum="100" Visibility="Collapsed" Margin="0,0,8,5"/>
                 <Button Grid.Column="6" x:Name="Details" Content="•••" Padding="2" AutomationProperties.Name="Detalles"/>
                 <Button Grid.Column="7" x:Name="RemoveTrack" Padding="4" AutomationProperties.Name="Quitar pista de la cola" ToolTip="Quitar pista de la cola">

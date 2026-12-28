@@ -17,11 +17,11 @@ internal static class BatchTest
     static void Assert(bool ok, string name) { if (!ok) throw new Exception(name); }
     static readonly string dir = Path.Combine(Path.GetTempPath(), "Brisa-Lote-" + Guid.NewGuid().ToString("N"));
     static Window view;
-    static void Render(string name)
+    static void Render(string name, double scale = 2)
     {
         view.UpdateLayout();
         view.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(delegate {}));
-        var bitmap = new RenderTargetBitmap((int)view.ActualWidth * 2, (int)view.ActualHeight * 2, 192,192,PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth * scale), (int)Math.Ceiling(view.ActualHeight * scale), 96*scale,96*scale,PixelFormats.Pbgra32);
         bitmap.Render(view);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
@@ -145,7 +145,15 @@ internal static class BatchTest
                 }
                 Assert(((ListBox)view.FindName("Rows")).Items.Count==15,"filter");
                 Render("Cola-clara"); Theme.Apply(view.Resources,"dark");Render("Cola-oscura");
-                view.Width=694; view.Height=594; Render("Minima");
+                view.Width=694; view.Height=594; Render("Minima"); Render("Oscura-125",1.25);
+                var rows=(ListBox)view.FindName("Rows");
+                rows.ScrollIntoView(rows.Items[14]);
+                view.UpdateLayout();
+                Assert(rows.ItemContainerGenerator.ContainerFromIndex(14)!=null,"scroll to last");
+                Count(120);
+                Theme.Apply(view.Resources,"light");
+                Render("Minima-clara"); Render("Clara-150",1.5);
+                Assert(items.Where(i=>i.State=="Failed").All(i=>i.StatusText.Length<20 && !String.IsNullOrEmpty(i.AccessibleState)), "short accessible error");
                 items[442].Selected=true;Count(121);items[443].Selected=true;Count(122);
                 m.SaveQueue();
                 var persisted = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength=32*1024*1024 }
