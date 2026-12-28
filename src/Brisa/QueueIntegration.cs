@@ -151,22 +151,5 @@ namespace Brisa
             downloadHistory.Add(new SavedDownload { Key = key, Path = path, Source = item.Card.IsPlaylist ? item.Card.Source : null, Prefix = item.Prefix });
         }
 
-        private void StartSelected(QueueCard card)
-        {
-            QueueSelected(card);
-            Dispatch();
-        }
-
-        private void QueueSelected(QueueCard card)
-        {
-            var preview = card.Tracks.Where(i => i.State == "Preview").ToArray();
-            if (!preview.Any(i => i.Selected)) return;
-            foreach (var track in preview)
-            {
-                if (track.Selected) Enqueue(track);
-                else track.Skip(track.FilePath);
-            }
-            card.Refresh();
-        }
     }
 }

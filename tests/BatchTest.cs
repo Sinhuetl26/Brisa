@@ -54,7 +54,8 @@ internal static class BatchTest
         }
     }
 
-    static void Render(string name, double scale = 2)
+    static void Render(string name, double scale = 2) { Capture(view,name,scale); }
+    static void Capture(Window view,string name,double scale)
     {
         view.UpdateLayout();
         view.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(delegate {}));
@@ -64,6 +65,37 @@ internal static class BatchTest
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using (var f = File.Create(Path.Combine(Environment.CurrentDirectory, name + ".png"))) encoder.Save(f);
     }
+    static void CheckSheets(MainWindow app, Item row, string mode)
+    {
+        var rows=(ListBox)view.FindName("Rows");
+        Action<string> capture=label=>view.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate {
+            var dialog=view.OwnedWindows.Cast<Window>().Single(w=>w.Name=="BrisaSheet");
+            Capture(dialog,label+"-"+mode,1);
+            dialog.Close();
+        }));
+        foreach(var key in new[]{"Details","RemoveTrack"})
+        {
+            rows.ScrollIntoView(row); rows.UpdateLayout();
+            var container=(ListBoxItem)rows.ItemContainerGenerator.ContainerFromItem(row);
+            var presenter=FindChild<ContentPresenter>(container);
+            var button=(Button)rows.ItemTemplate.FindName(key,presenter);
+            Assert(button.IsVisible,key);
+            capture(key);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,button));
+            Assert(app.Snapshot().Contains(row),"dismiss must preserve row");
+        }
+    }
+    static T FindChild<T>(DependencyObject parent) where T:DependencyObject
+    {
+        if(parent is T) return (T)parent;
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+        {
+            var found=FindChild<T>(VisualTreeHelper.GetChild(parent,i));
+            if(found!=null) return found;
+        }
+        return null;
+    }
+
     static void Click(string name)
     {
         var button = (Button)view.FindName(name);
@@ -158,7 +190,7 @@ internal static class BatchTest
                     string url="http://127.0.0.1:43829/Prueba.mp4?id="+i;
                     if(i%40==0 && k<12 || k==12) state.Cards.Add(new SavedCard { Source=url, Title=names[k], Playlist=k<12, Batch=7 });
                     var entry = new SavedItem { Url=url, Folder=dir, TrackIndex=k==12?0:i%40+1, TrackTotal=k==12?0:40,
-                        Title="Toma "+(i+1).ToString("000"), State=i<480?"Done":i<490?"Failed":"Queued",
+                        Title=i==0?"Sendero del estero al mirador de la costa del Pacífico con un título largo para probar la selección y los detalles":"Toma "+(i+1).ToString("000"), State=i<480?"Done":i<490?"Failed":"Queued",
                         FilePath=i>=480?null:i>=360&&i<363?busy:i==442||i==443?file+".missing":file,
                         Error=i>=480&&i<490?"Tiempo de espera agotado":null, Failure=(int)FailureKind.Transient };
                     state.Cards.Last().Items.Add(entry);
@@ -175,6 +207,17 @@ internal static class BatchTest
                 Assert(items.Count(i=>i.State=="Blocked")==3,"blocked 3");
                 Assert(items.Count(i=>i.State=="Missing")==2,"missing 2");
                 Assert(items.Count(Batch.Attention)==15,"attention");
+                Count(120);
+                foreach(var id in new[]{"Links","Video","Audio","Paste","Choose","Quality","Parallel","Download","BatchAction","ClearDone","BatchFolder","CheckFiles","Rows","Batches"})
+                    Assert(((FrameworkElement)view.FindName(id)).IsVisible,id);
+                Assert(view.FindName("SwitchLayout")==null && view.FindName("Classic")==null,"single table");
+                foreach(string mode in new[]{"light","dark"})
+                {
+                    Theme.Apply(view.Resources,mode);
+                    foreach(double scale in new[]{1.0,1.25,1.5}) Render("Tabla-"+mode+"-"+(int)(scale*100),scale);
+                    CheckSheets(m,items[0],mode);
+                }
+                Theme.Apply(view.Resources,"light");
                 Count(120);
                 foreach(string key in new[]{"Todas","Atención","Ausentes","Errores","Atención"})
                 {

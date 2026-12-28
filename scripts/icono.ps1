@@ -18,7 +18,7 @@ $emblem = [Windows.Markup.XamlReader]::Parse($markup)
 $emblem.Measure([Windows.Size]::new(64,64))
 $emblem.Arrange([Windows.Rect]::new(0,0,64,64))
 $sizes = 256,128,96,64,48,32,24,16
-$writer = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $PSScriptRoot 'brisa.ico')))
+$writer = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $PSScriptRoot '..\src\Brisa\brisa.ico')))
 try {
     $writer.Write([uint16]0)
     $writer.Write([uint16]1)

@@ -61,6 +61,11 @@ public static class Test
 
     static void Click(string name)
     {
+        if (name=="ClearDone")
+        {
+            if (!Items().Any(i=>i.Finished)) return;
+            Respond("ConfirmSheet");
+        }
         Button button = Find<Button>(name);
         Check(button.IsEnabled, "Boton deshabilitado: " + name);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
@@ -111,7 +116,7 @@ public static class Test
         await Dispatcher.Yield(DispatcherPriority.Background);
         Check(Find<ComboBox>("Parallel").SelectedIndex == 1, "No se pudo elegir paralelo 2.");
         Click("Download");
-        Click("StartPreviewSelection");
+        Click("BatchAction");
     }
 
     static void VerifyMedia(Brisa.Item item, bool audio)
@@ -168,9 +173,13 @@ public static class Test
         Check(!String.IsNullOrWhiteSpace(failed.Info), "Fallo sin detalle para el 404.");
         Console.WriteLine("  OK fallo controlado: " + failed.Info);
         await Dispatcher.Yield(DispatcherPriority.Background);
-        var discardVideo = CardButton(video.Card, "RemoveCard");
-        Check(discardVideo != null, "Falta papelera para un archivo completado.");
-        discardVideo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, discardVideo));
+        Respond("DismissSheet");
+        PressRow(video,"Details");
+        Respond("DismissSheet");
+        PressRow(video,"RemoveTrack");
+        Check(Items().Contains(video),"cancel removal");
+        Respond("ConfirmSheet");
+        PressRow(video,"RemoveTrack");
         Click("ClearDone");
         await Wait("limpiar MP4", () => Batch(clip).Length == 0, 4);
         Check(File.Exists(video.FilePath), "Limpiar la cola borro el MP4.");
@@ -218,15 +227,6 @@ public static class Test
         Console.WriteLine("OK: pruebas de enlaces individuales.");
     }
 
-    static Button RowAction(DependencyObject obj) {
-        if (obj is Button && ((Button)obj).Name == "Action") return (Button)obj;
-        for (int i=0; i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(obj); i++) {
-            var match = RowAction(System.Windows.Media.VisualTreeHelper.GetChild(obj,i));
-            if(match != null) return match;
-        }
-        return null;
-    }
-
     static async Task ParallelTest() {
         Click("ClearDone");
         var links = Find<TextBox>("Links");
@@ -235,21 +235,15 @@ public static class Test
         var urls = Enumerable.Range(1,6).Select(i=>BaseUrl + "Lenta.mp4?v=" + i).ToArray();
         links.Text = string.Join(Environment.NewLine,urls) + " " + urls[0];
         Click("Download");
-        Click("StartPreviewSelection");
+        Click("BatchAction");
         await Wait("todas en paralelo",()=>Items().Length==6 && Items().All(i=>i.State=="Active"),5);
         await Wait("progreso simultaneo",()=>Items().All(i=>i.Progress>2),22);
         Console.WriteLine("Progresos "+string.Join(", ",Items().Select(i=>i.Percent)));
         var target = Items()[0];
-        Check(!target.Card.Expanded, "La tarjeta debe iniciar cerrada.");
-        OpenCard(target.Card);
-        queue.ScrollIntoView(target.Card);
-        queue.UpdateLayout();
-        var button = RowAction(queue.ItemContainerGenerator.ContainerFromItem(target.Card));
-        Check(button!=null,"Falta cancelar");
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+        PressRow(target,"Action");
         await Wait("cancelar una",()=>target.State=="Canceled",8);
         Check(Items().Count(i=>i.State=="Active")==5,"Cancelar afecto a las demas");
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+        PressRow(target,"Action");
         await Wait("reintento",()=>target.State=="Active" && target.Progress>0,16);
         Click("CancelAll");
         await Wait("cancelar todas",()=>Items().All(i=>i.State=="Canceled"),10);
@@ -257,11 +251,11 @@ public static class Test
         parallel.SelectedIndex = 0;
         links.Text = BaseUrl + "Prueba.mp4?id=12";
         Click("Download");
-        Click("StartPreviewSelection");
+        Click("BatchAction");
         Find<RadioButton>("Audio").IsChecked=true;
         links.Text=BaseUrl+"Prueba.mp4?id=13";
         Click("Download");
-        Click("StartPreviewSelection");
+        Click("BatchAction");
         Check(Items()[1].State=="Queued","No se respeto la cola de 1");
         await Wait("iniciar automaticamente la siguiente tarea",()=>Items().All(Finished),28);
         VerifyMedia(Items()[0],false);
@@ -280,33 +274,23 @@ public static class Test
         }
         return null;
     }
-    static void OpenCard(Brisa.QueueCard card)
+    static void Respond(string name)
     {
-        if (card.Expanded) return;
-        queue.ScrollIntoView(card);
-        queue.UpdateLayout();
-        var exp = Descendant<Expander>(queue.ItemContainerGenerator.ContainerFromItem(card), "CardExpander");
-        Check(exp != null, "No se encontró la tarjeta.");
-        var toggle = exp.Template.FindName("HeaderSite", exp) as System.Windows.Controls.Primitives.ToggleButton;
-        Check(toggle != null && !exp.IsExpanded, "Falta el encabezado desplegable.");
-        toggle.GetType().GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .Invoke(toggle, new object[0]);
-        queue.UpdateLayout();
-        Check(card.Expanded && exp.IsExpanded, "El encabezado no abrió los detalles.");
+        view.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate {
+            var sheet=view.OwnedWindows.Cast<Window>().Single(w=>w.Name=="BrisaSheet");
+            var choice=Descendant<Button>(sheet,name);
+            Check(choice!=null && choice.IsVisible,"sheet "+name);
+            choice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,choice));
+        }));
     }
 
-    static Button CardButton(Brisa.QueueCard card, string name)
+    static void PressRow(Brisa.Item item,string name)
     {
-        queue.ScrollIntoView(card);
+        queue.ScrollIntoView(item);
         queue.UpdateLayout();
-        return Descendant<Button>(queue.ItemContainerGenerator.ContainerFromItem(card), name);
-    }
-    static void ClickCard(Brisa.QueueCard card, string name)
-    {
-        OpenCard(card);
-        var button = CardButton(card, name);
-        Check(button != null && button.IsEnabled, "Botón de tarjeta no disponible: " + name);
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+        var button=Descendant<Button>(queue.ItemContainerGenerator.ContainerFromItem(item),name);
+        Check(button!=null && button.IsVisible && button.IsEnabled,"row "+name);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,button));
     }
 
     static async Task AllDirect180()
@@ -360,31 +344,22 @@ public static class Test
         await Task.Delay(350);
         Check(Items().All(i => i.State == "Preview") && Batch(direct).All(i => i.FilePath == null), "Un enlace mixto descargó sin confirmación.");
         var list = app.CardsSnapshot().First(c => c.IsPlaylist);
-        Check(!list.Expanded, "La lista se abrió al agregarla.");
-        OpenCard(list);
-        var firstTrack = list.Tracks[0];
-        queue.UpdateLayout();
-        var panel = Descendant<ListBox>(queue.ItemContainerGenerator.ContainerFromItem(list), "TrackList");
-        Check(panel != null, "La papelera de pista no tiene lista.");
-        panel.ScrollIntoView(firstTrack); panel.UpdateLayout();
-        var removeTrack = Descendant<Button>(panel.ItemContainerGenerator.ContainerFromItem(firstTrack), "RemoveTrack");
-        Check(removeTrack != null && removeTrack.IsVisible, "Falta papelera de pista.");
-        removeTrack.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, removeTrack));
+        var firstTrack=list.Tracks[0];
+        Respond("ConfirmSheet");
+        PressRow(firstTrack,"RemoveTrack");
         Check(list.Tracks.Count == 2 && !Items().Contains(firstTrack) && list.Tracks[0].TrackIndex == 2 &&
             list.Tracks[0].Prefix == "02 - ", "Quitar una pista renumeró o no retiró lo esperado.");
         var closedCard = app.CardsSnapshot().First(c => !c.IsPlaylist && c.Source != slow);
-        var remove = CardButton(closedCard, "RemoveCard");
-        Check(remove != null && remove.IsVisible && !closedCard.Expanded, "La papelera de tarjeta requiere abrirla.");
-        remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, remove));
-        Check(!app.CardsSnapshot().Contains(closedCard) && !closedCard.Expanded, "No se quitó la tarjeta cerrada.");
+        Respond("ConfirmSheet");
+        PressRow(closedCard.Tracks.Single(),"RemoveTrack");
+        Check(!app.CardsSnapshot().Contains(closedCard),"remove direct");
         var slowItem = Batch(slow).Single();
         foreach (var i in Items()) i.Selected = i == slowItem;
-        Click("StartPreviewSelection");
+        Click("BatchAction");
         await Wait("iniciar la única pista seleccionada", () => slowItem.State == "Active", 8);
-        Check(Items().Where(i => i != slowItem).All(i => i.State == "Preview"), "Se descargaron pistas no seleccionadas.");
-        var removeSlow = CardButton(slowItem.Card, "RemoveCard");
-        Check(removeSlow != null && removeSlow.IsVisible, "No se puede quitar una descarga activa desde la tarjeta.");
-        removeSlow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, removeSlow));
+        Check(Items().Where(i=>i!=slowItem).All(i=>i.State=="Skipped"),"unselected");
+        Respond("ConfirmSheet");
+        PressRow(slowItem,"RemoveTrack");
         await Wait("apagar trabajo retirado", () => slowItem.State == "Canceled" && !Items().Contains(slowItem), 14);
         Console.WriteLine("OK mezcla, orden original al quitar, papelera cerrada y cancelación activa.");
     }
@@ -404,7 +379,7 @@ public static class Test
         Check(tracks.All(i => i.State == "Preview") && card.HasSelection, "Se descargó sin confirmar la vista previa.");
         Check(tracks[4].Title.Contains("Pista"), "Faltan títulos de pista.");
         Check(!Directory.Exists(tracks[0].Folder), "La vista previa creó una carpeta de descarga.");
-        ClickCard(card, "StartCard");
+        Click("BatchAction");
         await Wait("primera pista en curso",()=>tracks[0].State=="Active",6);
         Find<TextBox>("Links").Text = BaseUrl + "playlist/album.html?n=3";
         Check(((TextBlock)view.FindName("ActionText")).Text == "Vista previa", "La vista previa desapareció durante una descarga.");
@@ -413,7 +388,7 @@ public static class Test
         var shortCard = app.CardsSnapshot()[1];
         Check(shortCard.Tracks.All(i => i.State == "Preview" && i.Selected), "Vista previa de 3 incorrecta.");
         shortCard.Tracks[2].Selected = false;
-        ClickCard(shortCard, "StartCard");
+        Click("BatchAction");
         Check(shortCard.Tracks[2].State == "Skipped", "La pista desmarcada entró a la cola.");
         Stopwatch elapsed = Stopwatch.StartNew();
         bool noBarrier = false;
@@ -434,7 +409,7 @@ public static class Test
         var dup = app.CardsSnapshot()[2];
         Check(dup.Tracks.Count(i => !i.Selected && File.Exists(i.FilePath)) == 2 &&
             dup.Tracks.Count(i => i.Selected) == 1, "No se saltaron las dos pistas ya existentes.");
-        ClickCard(dup, "StartCard");
+        Click("BatchAction");
         await Wait("descargar solo la nueva", () => dup.Tracks.All(Finished), 30);
         Check(dup.Tracks.Count(i => i.State == "Skipped") == 2 && dup.Tracks.Count(i => i.State == "Done") == 1,
             "El historial no evitó dos descargas repetidas.");
@@ -472,7 +447,7 @@ public static class Test
                 "No se restauraron ambos estados.");
             await Task.Delay(900);
             Check(restored[0].State == "Queued", "La cola restaurada arrancó sin confirmación.");
-            var button = (Button)recovered.View.FindName("ResumeQueue");
+            var button = (Button)recovered.View.FindName("BatchAction");
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
             await Wait("retomar la tarea pendiente", () => restored[0].State == "Done", 30);
             Check(restored[1].FilePath == completed, "La tarea completada se alteró.");
@@ -525,7 +500,7 @@ public static class Test
         ui.ShowProblem(data[1]);
         Check(((Button)win.FindName("RetryProblem")).Visibility==Visibility.Collapsed,"403 limit");
         press("DismissProblem");
-        press("AddBatch");
+        links.Focus();
         links.Text=BaseUrl+"Stop.mp4";
         press("Download");press("BatchAction");
         var stop=ui.Snapshot().Last();
@@ -565,7 +540,8 @@ public static class Test
         links.Text = BaseUrl + "Prueba.mp4?compact=1\n" + BaseUrl + "Prueba.mp4?compact=1";
         press("Download");
         Check(ui.Snapshot().Length==1, "duplicate input");
-        press("AddBatch"); press("ReturnQueue");
+        links.Focus();
+        ((ListBox)win.FindName("Rows")).Focus();
         Check(ui.Snapshot().Single().Selected, "navigation changed selection");
         press("BatchAction");
         await Wait("compact MP4", ()=>ui.Snapshot().Single().Finished,30);
@@ -647,7 +623,6 @@ public static class Test
             Console.WriteLine("VISTA PREVIA, TITULOS Y POSICIONES: OK");
 
             app = new Brisa.MainWindow(folder);
-            app.UseCards(true);
             view = app.View;
             view.WindowStartupLocation = WindowStartupLocation.Manual;
             view.Left = view.Top = -30000;
@@ -655,7 +630,7 @@ public static class Test
             view.Opacity = 0;
             view.Show();
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            queue = Find<ListBox>("QueueList");
+            queue = Find<ListBox>("Rows");
             Check(app.ParallelLimit == 10, "Equilibrado no tiene 10");
             Find<ComboBox>("Parallel").SelectedIndex = 24;
             Check(app.ParallelLimit == 25 && Find<ComboBox>("Parallel").Items.Count == 25, "Tope incorrecto");

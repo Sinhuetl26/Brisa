@@ -206,3 +206,10 @@ Comprueba la disponibilidad y tus permisos. Solo se permite un reintento.	Check 
 Se omitió esta pista. La cola continúa.	Track skipped. Queue continues.	已跳过此曲目，队列继续。	Titel übersprungen. Warteschlange läuft weiter.	Piste ignorée. La file continue.	Faixa ignorada. A fila continua.
 Revisa el espacio y los permisos de escritura.	Check free space and write permissions.	请检查可用空间和写入权限。	Speicherplatz und Schreibrechte prüfen.	Vérifiez l’espace et les droits d’écriture.	Verifique o espaço e as permissões de gravação.
 Comprueba la conexión y vuelve a intentarlo más tarde.	Check your connection and try again later.	请检查连接并稍后重试。	Verbindung prüfen und später erneut versuchen.	Vérifiez la connexion et réessayez plus tard.	Verifique a conexão e tente mais tarde.
+Carpeta	Folder	文件夹	Ordner	Dossier	Pasta
+Quitar	Remove	移除	Entfernen	Retirer	Remover
+Quitar de la cola	Remove from queue	从队列移除	Aus Warteschlange entfernen	Retirer de la file	Remover da fila
+Quitar {0} de la cola	Remove {0} from queue	从队列移除 {0} 项	{0} aus Warteschlange entfernen	Retirer {0} de la file	Remover {0} da fila
+Los archivos se conservan.	Files are kept.	文件将保留。	Dateien bleiben erhalten.	Les fichiers sont conservés.	Os arquivos serão mantidos.
+Todos los lotes	All batches	所有批次	Alle Stapel	Tous les lots	Todos os lotes
+Descargar lotes	Download batches	下载批次	Stapel laden	Télécharger les lots	Baixar lotes

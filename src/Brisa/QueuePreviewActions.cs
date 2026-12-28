@@ -30,29 +30,6 @@ namespace Brisa
             if (e.PropertyName != "Selected") return;
             ScheduleQueueSave();
             QueueBatchRefresh();
-            UpdatePreviewButton();
-        }
-
-        private void UpdatePreviewButton()
-        {
-            var button = Find<Button>("StartPreviewSelection");
-            button.Visibility = items.Any(i => i.State == "Preview") ? Visibility.Visible : Visibility.Collapsed;
-            button.IsEnabled = items.Any(i => i.State == "Preview" && i.Selected);
-        }
-
-        private void StartAllPreviews()
-        {
-            foreach (var card in cards.Where(c => c.HasSelection).ToArray())
-                QueueSelected(card);
-            Dispatch();
-        }
-
-        private void RemoveCard(QueueCard card)
-        {
-            if (!cards.Contains(card)) return;
-            foreach (var item in card.Tracks.ToArray()) RemoveTrack(item, false);
-            cards.Remove(card);
-            FinishRemoval();
         }
 
         private void RemoveTrack(Item item, bool finish = true)

@@ -33,7 +33,6 @@ namespace Brisa
         private readonly TextBox links;
         private readonly ComboBox parallel, quality;
         private readonly RadioButton audio;
-        private readonly ListBox list;
         private readonly string settings;
         private string folder;
         private int videoIndex, audioIndex = 2;
@@ -53,7 +52,7 @@ namespace Brisa
             }
             catch (Exception e)
             {
-                MessageBox.Show(e.GetBaseException().Message, "Brisa", MessageBoxButton.OK, MessageBoxImage.Error);
+                StartupError(e.GetBaseException().Message);
             }
         }
 
@@ -101,12 +100,8 @@ namespace Brisa
             parallel = Find<ComboBox>("Parallel");
             quality = Find<ComboBox>("Quality");
             audio = Find<RadioButton>("Audio");
-            list = Find<ListBox>("QueueList");
-            list.Tag = 680.0;
-            list.SizeChanged += delegate { LayoutCards(); };
             parallel.ItemsSource = ParallelOptions();
             parallel.SelectedIndex = 9;
-            list.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnRowAction));
             if (testFolder == null)
             {
                 settings = Path.Combine(Bootstrap.Data, "preferencias-mosaico.txt");
@@ -120,16 +115,32 @@ namespace Brisa
             parallel.SelectionChanged += delegate { if (!refreshingUi) Dispatch(); };
             audio.Checked += delegate { videoIndex = quality.SelectedIndex; SetQuality(); };
             audio.Unchecked += delegate { audioIndex = quality.SelectedIndex; SetQuality(); };
-            links.TextChanged += delegate { UpdateInput(); };
+            links.TextChanged += delegate { UpdateInput(); ResizeComposer(); };
+            links.GotKeyboardFocus += delegate { ResizeComposer(); };
+            links.LostKeyboardFocus += delegate { ResizeComposer(); };
             links.GotKeyboardFocus += delegate { Find<Border>("InputFrame").SetResourceReference(Border.BorderBrushProperty, "Brisa_theme_focus"); };
             links.LostKeyboardFocus += delegate { Find<Border>("InputFrame").SetResourceReference(Border.BorderBrushProperty, "Line"); };
             Find<Border>("InputFrame").MouseLeftButtonDown += delegate { links.Focus(); };
             View.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
+                if (rows != null && rows.IsKeyboardFocusWithin && (e.Key == Key.F2 || e.Key == Key.Delete))
+                {
+                    var container = ItemsControl.ContainerFromElement(rows, Keyboard.FocusedElement as DependencyObject) as ListBoxItem;
+                    var selected = container == null ? rows.SelectedItem as Item : container.DataContext as Item;
+                    if (selected != null)
+                    {
+                        e.Handled = true;
+                        if (e.Key == Key.F2) ShowDetails(selected); else ConfirmRemoval(new[] { selected });
+                        return;
+                    }
+                }
+                if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; links.Focus(); return; }
+                if (e.Key == Key.Escape && problem != null) { e.Handled = true; CloseProblem(); rows.Focus(); return; }
                 if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
                 {
                     e.Handled = true;
-                    if (classic || composing) Submit(); else if (Find<Button>("BatchAction").IsEnabled) ActOnBatch();
+                    if (links.IsKeyboardFocusWithin || links.Text.Trim().Length != 0) Submit();
+                    else if (items.Count > 0 && Find<Button>("BatchAction").IsEnabled) ActOnBatch();
                 }
             };
             Click("Paste", Paste);
@@ -141,7 +152,6 @@ namespace Brisa
             Click("Download", Submit);
             Click("CancelAll", CancelAll);
             Click("ClearDone", ClearDone);
-            Click("StartPreviewSelection", StartAllPreviews);
             Click("Minimize", delegate { View.WindowState = WindowState.Minimized; });
             Click("Maximize", delegate {
                 View.WindowState = View.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
@@ -168,8 +178,7 @@ namespace Brisa
 
         private static string[] ParallelOptions()
         {
-            return Limits.Select(n => n == 10 ? L.T("Equilibrado · 10") :
-                n == 25 ? L.T("Máximo · 25") : n.ToString(CultureInfo.CurrentCulture)).ToArray();
+            return Limits.Select(n => n.ToString(CultureInfo.CurrentCulture)).ToArray();
         }
 
         private void ApplyUi()
@@ -214,7 +223,7 @@ namespace Brisa
             }
             catch (Exception error)
             {
-                MessageBox.Show(View, L.T(error.Message), "Brisa", MessageBoxButton.OK, MessageBoxImage.Error);
+                Notice(L.T(error.Message));
                 return false;
             }
         }
@@ -348,6 +357,7 @@ namespace Brisa
             Find<Button>("ClearLinks").Visibility = links.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             UpdateAction();
             int repeats = Tokens().Count(IsUrl) - n;
+            Find<TextBlock>("LinkCount").Visibility = ShowIf(n > 0);
             Find<TextBlock>("LinkCount").Text = n == 0 ? "" : (n == 1 ? L.T("1 detectado") : L.T("{0} enlaces", n)) + (repeats == 0 ? "" : " · " + (repeats == 1 ? L.T("1 repetido") : L.T("{0} repetidos", repeats)));
         }
 
@@ -375,7 +385,6 @@ namespace Brisa
             int q = (mp3 ? Bitrates : Heights)[quality.SelectedIndex];
             if (resumeNeeded) HoldRestored();
             batchId = cards.Select(c => c.Batch).DefaultIfEmpty(0).Max() + 1;
-            composing = false;
             origin = null; filter = "all";
             foreach (string url in urls)
             {
@@ -392,6 +401,7 @@ namespace Brisa
             links.Clear();
             if (tokens.Any(s => !IsUrl(s))) Notice(L.T("Se añadió lo válido y se omitió el texto que no era un enlace."));
             Dispatch();
+            rows.Focus();
         }
 
         private void Enqueue(Item item)
@@ -543,28 +553,9 @@ namespace Brisa
         {
             var button = e.OriginalSource as Button;
             if (button == null) return;
-            var group = button.DataContext as QueueCard;
-            if (group != null)
-            {
-                if (button.Name == "RemoveCard") { e.Handled = true; RemoveCard(group); return; }
-                if (button.Name != "CancelCard" && button.Name != "RetryCard" &&
-                    button.Name != "StartCard" && button.Name != "ToggleSelection") return;
-                e.Handled = true;
-                if (button.Name == "StartCard") { StartSelected(group); return; }
-                if (button.Name == "ToggleSelection")
-                {
-                    foreach (var track in group.Tracks.Where(i => i.State == "Preview")) track.Selected = true;
-                    return;
-                }
-                foreach (var track in group.Tracks.ToArray())
-                    if (button.Name == "CancelCard") CancelItem(track);
-                    else if (track.State == "Failed" && track.Failure == FailureKind.Transient) Enqueue(track);
-                Dispatch();
-                return;
-            }
             var item = button.DataContext as Item;
             if (item == null) return;
-            if (button.Name == "RemoveTrack") { e.Handled = true; RemoveTrack(item); return; }
+            if (button.Name == "RemoveTrack") { e.Handled = true; ConfirmRemoval(new[] { item }); return; }
             if (button.Name == "Details") { ShowDetails(item); return; }
             if (button.Name != "Action") return;
             if (item.State == "Blocked" || item.State == "Missing") { ShowDetails(item); return; }
@@ -575,15 +566,8 @@ namespace Brisa
             }
             else if (item.Finished)
             {
-                if (item.State == "Failed" && !Batch.CanPick(item))
-                {
-                    UseCards(false);
-                    batchId = item.Card.Batch;
-                    composing = false;
-                    ChangeFilter("all");
-                    ShowDetails(item);
-                    return;
-                }
+                if (item.State == "Failed") { ShowDetails(item); return; }
+                if (resumeNeeded) HoldRestored();
                 Enqueue(item);
             }
             else CancelItem(item);
@@ -611,51 +595,24 @@ namespace Brisa
             UpdateQueue();
         }
 
+        private static bool Clearable(Item i)
+        {
+            return i.State == "Done" || i.State == "Skipped" || i.State == "Canceled" || i.State == "Failed";
+        }
+
         private void ClearDone()
         {
-            foreach (var group in cards.Where(c => c.Tracks.All(i => i.Finished && i.State != "Held" && i.State != "Missing" && i.State != "Blocked")).ToArray())
-            {
-                foreach (var item in group.Tracks) { item.PropertyChanged -= PreviewSelectionChanged; items.Remove(item); }
-                cards.Remove(group);
-            }
-            UpdateQueue();
+            ConfirmRemoval(items.Where(Clearable).ToArray(), true);
         }
 
         private void UpdateQueue()
         {
             int waiting = pending.Count + lookups.Count;
             int working = waiting + active.Count;
-            list.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Find<StackPanel>("Empty").Visibility = cards.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            Find<TextBlock>("Count").Text = cards.Count.ToString();
-            int downloads = active.Count(i => !i.InspectPlaylist), reading = active.Count - downloads;
-            string summary = "";
-            if (working > 0)
-            {
-                summary = L.T("{0}/{1} en curso", downloads, ParallelLimit);
-                if (waiting > 0) summary += "  ·  " + L.T("{0} en espera", waiting);
-                if (reading > 0) summary += "  ·  " + L.T("{0} leyendo", reading);
-            }
-            else if (items.Count > 0)
-            {
-                int completed = items.Count(i => i.State == "Done");
-                int errors = items.Count(i => i.State == "Failed");
-                int canceled = items.Count(i => i.State == "Canceled");
-                int skipped = items.Count(i => i.State == "Skipped");
-                var counts = new List<string>();
-                if (completed > 0) counts.Add(L.T(completed == 1 ? "{0} completada" : "{0} completadas", completed));
-                if (errors > 0) counts.Add(L.T(errors == 1 ? "{0} error" : "{0} errores", errors));
-                if (canceled > 0) counts.Add(L.T("{0} cancelados", canceled));
-                if (skipped > 0) counts.Add(L.T("{0} omitidas", skipped));
-                summary = String.Join("  ·  ", counts);
-            }
-            int previews = items.Count(i => i.State == "Preview");
-            if (previews > 0) summary += (summary.Length == 0 ? "" : "  ·  ") + L.T("{0} en vista previa", previews);
-            Find<TextBlock>("Summary").Text = summary;
-            UpdatePreviewButton();
-            Find<Button>("CancelAll").Visibility = working > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Find<Button>("ClearDone").Visibility = cards.Any(c => c.Tracks.All(i => i.Finished)) ? Visibility.Visible : Visibility.Collapsed;
-            Find<Button>("ResumeQueue").Visibility = resumeNeeded && waiting > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Find<Button>("CancelAll").Visibility = ShowIf(working > 0 && !resumeNeeded &&
+                (items.Any(i => i.Card.Batch != batchId && (i.State == "Queued" || i.State == "Active")) ||
+                 items.Count(i => i.State == "Queued" || i.State == "Active") > 1));
+            Find<Button>("ResumeQueue").Visibility = ShowIf(resumeNeeded && waiting > 0 && pending.Concat(lookups).Select(t=>t.Card.Batch).Distinct().Count()>1);
             ScheduleQueueSave();
             UpdateAction();
             RefreshBatch();
@@ -668,20 +625,12 @@ namespace Brisa
             Find<TextBlock>("ActionText").Text = L.T("Vista previa");
         }
 
-        private void LayoutCards()
-        {
-            double available = Math.Max(280, list.ActualWidth - 22);
-            int columns = available >= 920 ? 2 : 1;
-            list.Tag = Math.Floor(available / columns);
-        }
-
         private void OnClosing(object sender, CancelEventArgs e)
         {
             if (preparing) { e.Cancel = true; return; } if (closing) { e.Cancel = active.Count != 0; return; }
             if (active.Count + pending.Count + lookups.Count > 0)
             {
-                if (MessageBox.Show(View, L.T("¿Cerrar Brisa y guardar las descargas pendientes para retomarlas después?"), "Brisa",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (!Ask(L.T("¿Cerrar Brisa y guardar las descargas pendientes para retomarlas después?"), "", L.T("Cerrar")))
                 { e.Cancel = true; return; }
                 foreach (var item in pending.Concat(lookups).Concat(active)) pauseAtExit.Add(item);
                 SaveQueue();

@@ -10,5 +10,8 @@
 *.part
 .brisa-*/
 preferencias.txt
-/codigo/tools/
+/src/Brisa/tools/
+/artifacts/
+**/DatosRevision/
+.vscode/*.local.json
 /.test-temp/

@@ -1,4 +1,4 @@
-param([switch]$Batch, [string]$Source = (Split-Path -Parent $PSScriptRoot))
+param([switch]$Batch, [string]$Source = (Join-Path $PSScriptRoot '..\src\Brisa'))
 $ErrorActionPreference = 'Stop'
 $sourcePath = (Resolve-Path -LiteralPath $Source).Path
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -23,7 +23,13 @@ if ($Batch) {
 & (Join-Path $framework 'csc.exe') @compile
 if ($LASTEXITCODE -ne 0) { exit 2 }
 
-if ($Batch) { & $exe; exit $LASTEXITCODE }
+if ($Batch) {
+    $screens = Join-Path $PSScriptRoot '..\artifacts\evidencia'
+    [IO.Directory]::CreateDirectory($screens) | Out-Null
+    Push-Location -LiteralPath $screens
+    try { & $exe; $result=$LASTEXITCODE } finally { Pop-Location }
+    exit $result
+}
 $response = $null
 try {
     $request = [System.Net.HttpWebRequest]::Create('http://127.0.0.1:43829/Prueba.mp4')
@@ -35,7 +41,7 @@ try {
         throw 'Respuesta no valida de server.cjs.'
     }
 } catch {
-    [Console]::Error.WriteLine('Inicia en otra terminal node.exe .\server.cjs antes de ejecutar las pruebas.')
+    [Console]::Error.WriteLine('Inicia en otra terminal node.exe .\tests\server.cjs antes de ejecutar las pruebas.')
     exit 3
 } finally {
     if ($response) { $response.Close() }
