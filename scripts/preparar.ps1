@@ -70,13 +70,50 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $name) -PathType Leaf)) { throw "Falta $name." }
     }
     [void][IO.Directory]::CreateDirectory($tools)
-    foreach ($name in $files) {
-        Move-Item -LiteralPath (Join-Path $stage $name) -Destination (Join-Path $tools $name) -Force
+    # Serializar instalaciones para que dos ejecuciones simultaneas no mezclen archivos.
+    $mutex = New-Object System.Threading.Mutex($false, 'Local\Brisa-preparar')
+    $locked = $false
+    try {
+        try {
+            $locked = $mutex.WaitOne(600000)
+        } catch [System.Threading.AbandonedMutexException] {
+            $locked = $true
+        }
+        if (-not $locked) { throw 'Otra instalacion de Brisa sigue en curso.' }
+
+        # Respaldar los archivos actuales y restaurarlos si falla la publicacion de la pareja.
+        $backup = Join-Path $stage 'backup'
+        [void][IO.Directory]::CreateDirectory($backup)
+        $previous = @()
+        foreach ($name in $files) {
+            $dest = Join-Path $tools $name
+            if (Test-Path -LiteralPath $dest -PathType Leaf) {
+                Copy-Item -LiteralPath $dest -Destination (Join-Path $backup $name) -Force
+                $previous += $name
+            }
+        }
+        $installed = @()
+        try {
+            foreach ($name in $files) {
+                Move-Item -LiteralPath (Join-Path $stage $name) -Destination (Join-Path $tools $name) -Force
+                $installed += $name
+            }
+        } catch {
+            foreach ($name in $installed) {
+                Remove-Item -LiteralPath (Join-Path $tools $name) -Force -ErrorAction SilentlyContinue
+            }
+            foreach ($name in $previous) {
+                Move-Item -LiteralPath (Join-Path $backup $name) -Destination (Join-Path $tools $name) -Force -ErrorAction SilentlyContinue
+            }
+            throw
+        }
+    } finally {
+        if ($locked) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
     }
     Write-Host "Listo. Archivos verificados e instalados en $tools"
 } finally {
     if (Test-Path -LiteralPath $stage -PathType Container) {
-        Get-ChildItem -LiteralPath $stage -File | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
-        [IO.Directory]::Delete($stage)
+        Remove-Item -LiteralPath $stage -Recurse -Force
     }
 }
