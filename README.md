@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml/badge.svg)](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml)
 
-[Desarrollo local · Build and tests](docs/desarrollo.md) · [Notas de 1.2.1 · Release notes](docs/releases/1.2.1.md)
+[Desarrollo local · Build and tests](docs/desarrollo.md) · [Notas de 1.2.2 · Release notes](docs/releases/1.2.2.md)
 
 [Español](#español) · [English](#english)
 
@@ -12,11 +12,11 @@ Brisa es una app para Windows que organiza descargas de video MP4 y audio MP3. P
 
 **[Descargar Brisa para Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)**
 
-[Novedades de la versión 1.2.1](https://github.com/Sinhuetl26/Brisa/releases/tag/v1.2.1)
+[Novedades de la versión 1.2.2](https://github.com/Sinhuetl26/Brisa/releases/tag/v1.2.2)
 
 ![Brisa en modo oscuro. Selección de siete pistas, descarga y recuperación de un archivo ausente.](docs/assets/brisa-demo-oscuro.gif)
 
-*Versión publicada 1.2.1. Demostración acelerada de la aplicación en Windows con una lista local y clips sintéticos.*
+*Versión publicada 1.2.2. Demostración acelerada de la aplicación en Windows con una lista local y clips sintéticos.*
 
 
 Abre `Brisa.exe` y elige si prefieres usarlo sin instalar o agregarlo al menú Inicio para tu usuario. La primera vez requiere internet para preparar sus componentes. No pide permisos de administrador. Si ya usas Brisa en modo portátil, puedes elegir **Configuración → Instalar para mí**.
@@ -40,7 +40,7 @@ Brisa is a Windows app that organizes MP4 video and MP3 audio downloads. Paste i
 
 Open `Brisa.exe` and choose portable mode or add it to the Start menu for your account. Internet is required on first launch to set up components. No administrator access is required. If you already use portable mode, choose **Settings → Install for me**.
 
-[What's new in 1.2.1](https://github.com/Sinhuetl26/Brisa/releases/tag/v1.2.1) · [Windows demo with local synthetic clips](docs/assets/brisa-demo-oscuro.gif)
+[What's new in 1.2.2](https://github.com/Sinhuetl26/Brisa/releases/tag/v1.2.2) · [Windows demo with local synthetic clips](docs/assets/brisa-demo-oscuro.gif)
 
 - **Batches.** Paste links and playlists together. Select sources or tracks and review matches before downloading. Format, quality, folder and parallel downloads stay visible above the queue.
 - **Table actions.** Use row buttons or open the source menu. With a row focused, F2 shows details and Delete asks for confirmation before removal. Ctrl+L focuses the link field.
