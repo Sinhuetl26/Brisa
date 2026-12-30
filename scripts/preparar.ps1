@@ -165,6 +165,18 @@ function Test-BrisaNewer([string]$candidate, [string]$current) {
     return ($a -gt $b)
 }
 
+function Test-BrisaSameVersion([string]$left, [string]$right) {
+    $a = ConvertTo-BrisaVersion $left
+    $b = ConvertTo-BrisaVersion $right
+    if (($null -eq $a) -or ($null -eq $b)) { return $false }
+    return ($a -eq $b)
+}
+
+function Add-BrisaVersionUpdate([hashtable]$updates, [string]$key, [string]$manifestValue, [string]$value) {
+    if (Test-BrisaSameVersion $manifestValue $value) { return }
+    $updates[$key] = $value
+}
+
 function Get-BrisaToolVersion([string]$path, [string]$kind) {
     # Inspecciona la version real de una instalacion anterior al manifiesto.
     if (-not [IO.File]::Exists($path)) { return '' }
@@ -206,71 +218,126 @@ function Get-BrisaToolVersion([string]$path, [string]$kind) {
 
 function Get-BrisaPublicationPlan([string]$directory, [hashtable]$installed, [string]$ytTag, [string]$ffVersion) {
     # Decide por componente: restaura lo ausente, conserva lo mas reciente y
-    # permite actualizar un componente aunque el otro sea mas nuevo.
+    # trata ffmpeg.exe y ffprobe.exe como un par de la misma version.
     $ytDest = Join-Path $directory 'yt-dlp.exe'
     $ffDest = Join-Path $directory 'ffmpeg.exe'
     $ffprobeDest = Join-Path $directory 'ffprobe.exe'
     $licenseDest = Join-Path $directory 'FFmpeg-LICENSE.txt'
 
-    # Si falta el manifiesto (instalacion antigua), inspeccionar la version real.
-    $installedYt = ''
-    if ($installed.ContainsKey('yt-dlp') -and -not [string]::IsNullOrWhiteSpace([string]$installed['yt-dlp'])) {
-        $installedYt = [string]$installed['yt-dlp']
-    } elseif ([IO.File]::Exists($ytDest)) {
-        $installedYt = Get-BrisaToolVersion $ytDest 'yt-dlp'
-    }
-    $installedFf = ''
-    if ($installed.ContainsKey('ffmpeg') -and -not [string]::IsNullOrWhiteSpace([string]$installed['ffmpeg'])) {
-        $installedFf = [string]$installed['ffmpeg']
-    } else {
-        $probe = ''
-        if ([IO.File]::Exists($ffDest)) { $probe = $ffDest } elseif ([IO.File]::Exists($ffprobeDest)) { $probe = $ffprobeDest }
-        if ($probe) { $installedFf = Get-BrisaToolVersion $probe 'ffmpeg' }
-    }
-
     $files = @()
     $updates = @{}
     $skipped = @()
+    $current = @()
+    $unknown = @()
+    $warnings = @()
+
+    # yt-dlp: se restaura si falta; si no hay manifiesto, se inspecciona la version real.
+    $ytExists = [IO.File]::Exists($ytDest)
+    $hasYtManifest = $false
+    $installedYt = ''
+    if ($installed.ContainsKey('yt-dlp') -and ($null -ne (ConvertTo-BrisaVersion ([string]$installed['yt-dlp'])))) {
+        $hasYtManifest = $true
+        $installedYt = ([string]$installed['yt-dlp']).Trim()
+    }
+    if ((-not $hasYtManifest) -and $ytExists) {
+        $installedYt = Get-BrisaToolVersion $ytDest 'yt-dlp'
+    }
+    if (-not $ytExists) {
+        $files += 'yt-dlp.exe'
+        $updates['yt-dlp'] = $ytTag
+    } elseif (-not $installedYt) {
+        $unknown += 'yt-dlp'
+        $warnings += 'No se pudo determinar la version de yt-dlp instalada; se conserva sin cambios.'
+    } elseif (Test-BrisaNewer $installedYt $ytTag) {
+        $skipped += 'yt-dlp'
+        if (-not $hasYtManifest) { Add-BrisaVersionUpdate $updates 'yt-dlp' '' $installedYt }
+    } elseif (Test-BrisaSameVersion $installedYt $ytTag) {
+        $current += 'yt-dlp'
+        Add-BrisaVersionUpdate $updates 'yt-dlp' ([string]$installed['yt-dlp']) $installedYt
+    } else {
+        $files += 'yt-dlp.exe'
+        $updates['yt-dlp'] = $ytTag
+    }
+
+    # FFmpeg: se inspeccionan los binarios existentes para no mezclar versiones.
     $hasFfmpeg = [IO.File]::Exists($ffDest)
     $hasFfprobe = [IO.File]::Exists($ffprobeDest)
     $hasLicense = [IO.File]::Exists($licenseDest)
-
-    # yt-dlp: se restaura si falta; se conserva si la instalada es mas reciente.
-    if (-not [IO.File]::Exists($ytDest)) {
-        $files += 'yt-dlp.exe'
-        $updates['yt-dlp'] = $ytTag
-    } elseif (Test-BrisaNewer $installedYt $ytTag) {
-        $skipped += 'yt-dlp'
-        if ((-not $installed.ContainsKey('yt-dlp')) -and $installedYt) { $updates['yt-dlp'] = $installedYt }
-    } else {
-        $files += 'yt-dlp.exe'
-        $updates['yt-dlp'] = $ytTag
+    $manifestFf = ''
+    if ($installed.ContainsKey('ffmpeg') -and ($null -ne (ConvertTo-BrisaVersion ([string]$installed['ffmpeg'])))) {
+        $manifestFf = ([string]$installed['ffmpeg']).Trim()
     }
 
-    # FFmpeg: decision independiente del componente y de cada binario.
     if ((-not $hasFfmpeg) -and (-not $hasFfprobe)) {
         $files += @('ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
         $updates['ffmpeg'] = $ffVersion
-    } elseif ((-not $hasFfmpeg) -or (-not $hasFfprobe)) {
-        # Reparacion: restaurar solo lo que falta y conservar el binario existente.
-        if (-not $hasFfmpeg) { $files += 'ffmpeg.exe' }
-        if (-not $hasFfprobe) { $files += 'ffprobe.exe' }
-        if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
-        if (Test-BrisaNewer $installedFf $ffVersion) {
-            if ($installedFf) { $updates['ffmpeg'] = $installedFf }
+    } else {
+        $ffFound = ''
+        $probeFound = ''
+        $inspectionOk = $true
+        if ($hasFfmpeg) {
+            $ffFound = Get-BrisaToolVersion $ffDest 'ffmpeg'
+            if (-not $ffFound) { $inspectionOk = $false }
+        }
+        if ($hasFfprobe) {
+            $probeFound = Get-BrisaToolVersion $ffprobeDest 'ffmpeg'
+            if (-not $probeFound) { $inspectionOk = $false }
+        }
+
+        if ($hasFfmpeg -and $hasFfprobe) {
+            if (-not $inspectionOk) {
+                $unknown += 'ffmpeg'
+                $warnings += 'No se pudo determinar la version de FFmpeg instalada; se conserva sin cambios.'
+                if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
+            } elseif (-not (Test-BrisaSameVersion $ffFound $probeFound)) {
+                # Un par desigual solo se normaliza si ninguna version supera la disponible.
+                if ((Test-BrisaNewer $ffFound $ffVersion) -or (Test-BrisaNewer $probeFound $ffVersion)) {
+                    throw "Las versiones instaladas de FFmpeg no coinciden ($ffFound y $probeFound) y una es mas reciente que la disponible ($ffVersion); no se reemplazaron los archivos."
+                }
+                $files += @('ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
+                $updates['ffmpeg'] = $ffVersion
+            } elseif (Test-BrisaNewer $ffFound $ffVersion) {
+                $skipped += 'ffmpeg'
+                if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
+                Add-BrisaVersionUpdate $updates 'ffmpeg' $manifestFf $ffFound
+            } elseif (Test-BrisaSameVersion $ffFound $ffVersion) {
+                $current += 'ffmpeg'
+                if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
+                Add-BrisaVersionUpdate $updates 'ffmpeg' $manifestFf $ffFound
+            } else {
+                $files += @('ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
+                $updates['ffmpeg'] = $ffVersion
+            }
         } else {
+            # Solo existe un binario de FFmpeg: se restaura el companero manteniendo el par.
+            $found = if ($hasFfmpeg) { $ffFound } else { $probeFound }
+            $missing = if ($hasFfmpeg) { 'ffprobe.exe' } else { 'ffmpeg.exe' }
+            if (-not $found) {
+                throw "No se pudo determinar la version de FFmpeg instalada; no se reemplazaron los archivos. Vuelve a ejecutar preparar.ps1 o elimina el binario incompleto."
+            }
+            if (Test-BrisaNewer $found $ffVersion) {
+                throw "La version instalada de FFmpeg ($found) es mas reciente que la disponible ($ffVersion) y falta $missing; no se reemplazaron los archivos."
+            }
+            if (Test-BrisaSameVersion $found $ffVersion) {
+                # Misma version: se conserva el binario existente y se restaura solo el ausente.
+                $files += $missing
+                if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
+            } else {
+                # Version anterior: se publica el par completo de la version disponible.
+                $files += @('ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
+            }
             $updates['ffmpeg'] = $ffVersion
         }
-    } elseif (Test-BrisaNewer $installedFf $ffVersion) {
-        $skipped += 'ffmpeg'
-        if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
-        if ((-not $installed.ContainsKey('ffmpeg')) -and $installedFf) { $updates['ffmpeg'] = $installedFf }
-    } else {
-        $files += @('ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
-        $updates['ffmpeg'] = $ffVersion
     }
 
-    return [pscustomobject]@{ Files = $files; Updates = $updates; Skipped = $skipped }
+    return [pscustomobject]@{
+        Files = $files
+        Updates = $updates
+        Skipped = $skipped
+        Current = $current
+        Unknown = $unknown
+        Warnings = $warnings
+    }
 }
 
 function Publish-BrisaSet([string]$directory, [string]$source, [string[]]$files, [hashtable]$updates) {
@@ -413,13 +480,17 @@ try {
                 throw "No se pudo verificar $dest como archivo."
             }
         }
+        foreach ($warning in $plan.Warnings) { Write-Warning $warning }
         if ($plan.Skipped.Count -gt 0) {
             Write-Host ("Se conservaron las versiones mas recientes de: " + ($plan.Skipped -join ', ') + '.')
         }
+        if ($plan.Current.Count -gt 0) {
+            Write-Host ("Ya estaban actualizadas: " + ($plan.Current -join ', ') + '.')
+        }
         if ($plan.Files.Count -gt 0) {
             Write-Host "Listo. Archivos verificados e instalados en $tools"
-        } elseif ($plan.Skipped.Count -gt 0) {
-            Write-Host 'Las herramientas instaladas ya son mas recientes; no se reemplazan.'
+        } elseif (($plan.Skipped.Count -gt 0) -or ($plan.Current.Count -gt 0) -or ($plan.Unknown.Count -gt 0)) {
+            Write-Host 'No hacia falta reemplazar archivos de herramientas.'
         }
     } finally {
         if ($lock) { $lock.Dispose() }
