@@ -1,5 +1,7 @@
 # Brisa
 
+[![CI](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml/badge.svg)](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml)
+
 [Desarrollo local · Build and tests](docs/desarrollo.md) · [Notas de 1.2.1 · Release notes](docs/releases/1.2.1.md)
 
 [Español](#español) · [English](#english)
@@ -50,3 +52,7 @@ Open `Brisa.exe` and choose portable mode or add it to the Start menu for your a
 - **Settings.** Light, Dark, and System themes. Available in Spanish, English, Simplified Chinese, German, French, and Portuguese.
 
 Local tests with synthetic clips do not cover every platform. Brisa uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), and [Node.js](https://nodejs.org/). Only download content you have permission to save.
+
+## Licencia · License
+
+MIT © 2026 Sinhue Buenrostro. Ver [LICENSE](LICENSE) · See [LICENSE](LICENSE).

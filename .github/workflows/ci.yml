@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build y pruebas (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Preparar yt-dlp, FFmpeg y FFprobe
+        shell: powershell
+        run: .\scripts\preparar.ps1
+
+      - name: Compilar variante de revisión
+        shell: powershell
+        run: .\scripts\compilar.ps1 -Revision
+
+      - name: Compilar release
+        shell: powershell
+        run: .\scripts\compilar.ps1
+
+      - name: Pruebas de lote
+        shell: powershell
+        run: .\tests\test.ps1 -Batch
+
+      - name: Guardar capturas de las pruebas
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidencia-pruebas
+          path: artifacts/evidencia
+          if-no-files-found: ignore
