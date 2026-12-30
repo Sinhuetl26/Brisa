@@ -40,10 +40,13 @@ namespace Brisa
         internal static string Node { get { return Path.Combine(Tools, "node.exe"); } }
         internal static bool NeedsTools()
         {
-            try { RecoverTools(); }
-            catch { return true; }
-            return !new[] { "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "node.exe" }
-                .All(file => File.Exists(Path.Combine(Tools, file)));
+            string error;
+            using (FileStream hold = OpenToolsRead(out error))
+            {
+                if (hold == null) return true;
+                return !new[] { "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "node.exe" }
+                    .All(file => File.Exists(Path.Combine(Tools, file)));
+            }
         }
 
         internal static bool IsInstalled()
@@ -172,13 +175,84 @@ namespace Brisa
                 }
                 catch (IOException error)
                 {
-                    int code = error.HResult & 0xFFFF;
-                    if (code != 32 && code != 33) throw;
+                    if (!IsSharingViolation(error)) throw;
                     if (DateTime.UtcNow >= deadline)
-                        throw new IOException("Otra instalación de componentes sigue en curso (" + path + ").");
+                        throw new IOException("Otra instalación de componentes sigue en curso (" + path + ").", error);
                     Thread.Sleep(200);
                 }
             }
+        }
+
+        private static bool IsSharingViolation(IOException error)
+        {
+            int code = error.HResult & 0xFFFF;
+            return code == 32 || code == 33;
+        }
+
+        // Bloqueo compartido: los lectores coexisten entre sí, pero excluyen al publicador.
+        private static FileStream AcquireToolsReadLock(string directory, int timeoutMilliseconds)
+        {
+            string path = SiblingPath(directory, LockSuffix);
+            string parent = Path.GetDirectoryName(path);
+            if (!String.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
+            while (true)
+            {
+                try
+                {
+                    if (!File.Exists(path))
+                        using (new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite)) { }
+                    return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                }
+                catch (IOException error)
+                {
+                    if (!IsSharingViolation(error)) throw;
+                    if (DateTime.UtcNow >= deadline)
+                        throw new IOException("Otra instalación de componentes sigue en curso (" + path + ").", error);
+                    Thread.Sleep(200);
+                }
+            }
+        }
+
+        // Recupera una publicacion interrumpida si hace falta y devuelve el bloqueo
+        // compartido que impide mover las herramientas mientras se comprueban o usan.
+        internal static FileStream OpenToolsRead(out string error)
+        {
+            error = null;
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                FileStream hold;
+                try { hold = AcquireToolsReadLock(Tools, LockTimeoutMilliseconds); }
+                catch (Exception failure) { error = failure.Message; return null; }
+                bool pending;
+                try
+                {
+                    string journal = SiblingPath(Tools, PendingSuffix);
+                    if (Directory.Exists(journal))
+                    {
+                        hold.Dispose();
+                        error = "La ruta " + journal + " es un directorio.";
+                        return null;
+                    }
+                    pending = File.Exists(journal);
+                }
+                catch (Exception failure)
+                {
+                    hold.Dispose();
+                    error = failure.Message;
+                    return null;
+                }
+                if (!pending) return hold;
+                hold.Dispose();
+                try
+                {
+                    using (FileStream exclusive = AcquireToolsLock(Tools, LockTimeoutMilliseconds))
+                        RecoverIn(Tools);
+                }
+                catch (Exception failure) { error = failure.Message; return null; }
+            }
+            error = "No se pudo recuperar la publicación pendiente de las herramientas.";
+            return null;
         }
 
         private static void WriteAtomic(string path, string content)
@@ -200,19 +274,27 @@ namespace Brisa
                 File.Delete(file);
         }
 
+        // La limpieza posterior a una publicacion confirmada no debe convertirla en fallida.
+        private static void TryRemoveStaleBackups(string directory)
+        {
+            try { RemoveStaleBackups(directory); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
         private static void RecoverIn(string directory)
         {
             string pending = SiblingPath(directory, PendingSuffix);
             if (Directory.Exists(pending)) throw new IOException("La ruta " + pending + " es un directorio.");
             if (!File.Exists(pending))
             {
-                RemoveStaleBackups(directory);
+                TryRemoveStaleBackups(directory);
                 return;
             }
             string[] lines = File.ReadAllLines(pending);
             if (lines.Length < 2 || lines[0].Trim() != "1")
                 throw new IOException("Registro de publicación pendiente no válido: " + pending + ".");
-            bool manifestExisted = false;
+            bool manifestExisted = false, manifestSeen = false;
             var entries = new List<KeyValuePair<string, bool>>();
             for (int i = 1; i < lines.Length; i++)
             {
@@ -220,7 +302,11 @@ namespace Brisa
                 if (line.Length == 0) continue;
                 if (line.StartsWith("manifest ", StringComparison.Ordinal))
                 {
-                    manifestExisted = line.Substring(9).Trim() == "1";
+                    string flag = line.Substring(9).Trim();
+                    if (manifestSeen || (flag != "0" && flag != "1"))
+                        throw new IOException("Registro de publicación pendiente no válido: " + pending + ".");
+                    manifestExisted = flag == "1";
+                    manifestSeen = true;
                 }
                 else if (line.StartsWith("file ", StringComparison.Ordinal))
                 {
@@ -238,6 +324,8 @@ namespace Brisa
                     throw new IOException("Registro de publicación pendiente no válido: " + pending + ".");
                 }
             }
+            if (!manifestSeen)
+                throw new IOException("Registro de publicación pendiente no válido: " + pending + ".");
             foreach (var entry in entries)
             {
                 string target = Path.Combine(directory, entry.Key);
@@ -274,7 +362,7 @@ namespace Brisa
                 File.Delete(manifest);
             }
             File.Delete(pending);
-            RemoveStaleBackups(directory);
+            TryRemoveStaleBackups(directory);
         }
 
         private static Dictionary<string, string> ReadVersions(string directory)
@@ -305,6 +393,72 @@ namespace Brisa
             Version a, b;
             if (!Version.TryParse(candidate, out a) || !Version.TryParse(current, out b)) return false;
             return a.CompareTo(b) > 0;
+        }
+
+        private static string ParseToolVersion(string output, bool ffmpeg)
+        {
+            if (String.IsNullOrEmpty(output)) return null;
+            string pattern = ffmpeg ? @"(?:ffmpeg|ffprobe) version (\d+(?:\.\d+)+)" : @"(?m)^\s*(\d+(?:\.\d+)+)\s*$";
+            Match match = Regex.Match(output, pattern, RegexOptions.CultureInvariant);
+            if (!match.Success) return null;
+            Version parsed;
+            string value = match.Groups[1].Value;
+            return Version.TryParse(value, out parsed) ? value : null;
+        }
+
+        private static string InspectToolVersion(string path, bool ffmpeg)
+        {
+            if (!File.Exists(path)) return null;
+            try
+            {
+                var start = new ProcessStartInfo(path, ffmpeg ? "-version" : "--version");
+                start.UseShellExecute = false;
+                start.CreateNoWindow = true;
+                start.RedirectStandardOutput = true;
+                start.RedirectStandardError = true;
+                using (Process process = Process.Start(start))
+                {
+                    if (process == null) return null;
+                    var output = process.StandardOutput.ReadToEndAsync();
+                    var error = process.StandardError.ReadToEndAsync();
+                    if (!process.WaitForExit(10000))
+                    {
+                        try { process.Kill(); } catch { }
+                        process.WaitForExit(2000);
+                        return null;
+                    }
+                    string text = output.Result;
+                    error.Wait(1000);
+                    return ParseToolVersion(text, ffmpeg);
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        private static void BackfillVersionsIn(string directory)
+        {
+            Dictionary<string, string> versions = ReadVersions(directory);
+            bool changed = false;
+            string ytTarget = Path.Combine(directory, "yt-dlp.exe");
+            string ffTarget = Path.Combine(directory, "ffmpeg.exe");
+            if (!versions.ContainsKey("yt-dlp") && File.Exists(ytTarget))
+            {
+                string detected = InspectToolVersion(ytTarget, false);
+                if (!String.IsNullOrEmpty(detected)) { versions["yt-dlp"] = detected; changed = true; }
+            }
+            if (!versions.ContainsKey("ffmpeg") && File.Exists(ffTarget))
+            {
+                string detected = InspectToolVersion(ffTarget, true);
+                if (!String.IsNullOrEmpty(detected)) { versions["ffmpeg"] = detected; changed = true; }
+            }
+            if (!changed) return;
+            string manifest = SiblingPath(directory, VersionsSuffix);
+            if (Directory.Exists(manifest)) throw new IOException("La ruta " + manifest + " es un directorio.");
+            var keys = new List<string>(versions.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            var text = new StringBuilder();
+            foreach (string key in keys) text.Append(key).Append('=').Append(versions[key]).Append('\n');
+            WriteAtomic(manifest, text.ToString());
         }
 
         private static void PublishSet(string directory, Dictionary<string, string> sources,
@@ -381,31 +535,34 @@ namespace Brisa
                 }
                 throw;
             }
-            RemoveStaleBackups(directory);
-        }
-
-        internal static void RecoverTools()
-        {
-            using (FileStream handle = AcquireToolsLock(Tools, LockTimeoutMilliseconds))
-                RecoverIn(Tools);
+            TryRemoveStaleBackups(directory);
         }
 
         internal static void Prepare(Action<string, int> progress) { PrepareIn(Tools, progress); }
         internal static void PrepareIn(string directory, Action<string, int> progress)
         {
             Directory.CreateDirectory(directory);
-            using (FileStream handle = AcquireToolsLock(directory, LockTimeoutMilliseconds))
+            bool needYt, needFf, needNode;
+            using (FileStream exclusive = AcquireToolsLock(directory, LockTimeoutMilliseconds))
+            {
                 RecoverIn(directory);
+                needYt = !File.Exists(Path.Combine(directory, "yt-dlp.exe"));
+                needFf = !File.Exists(Path.Combine(directory, "ffmpeg.exe")) ||
+                         !File.Exists(Path.Combine(directory, "ffprobe.exe"));
+                needNode = !File.Exists(Path.Combine(directory, "node.exe"));
+                if (!needYt && !needFf && !needNode)
+                {
+                    BackfillVersionsIn(directory);
+                    return;
+                }
+            }
+
             string stage = Path.Combine(directory, "stage-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(stage);
             try
             {
                 string yt = Path.Combine(stage, "yt-dlp.exe"), ff = Path.Combine(stage, "ffmpeg.zip");
                 string node = Path.Combine(stage, "node.exe");
-                bool needYt = !File.Exists(Path.Combine(directory, "yt-dlp.exe"));
-                bool needFf = !File.Exists(Path.Combine(directory, "ffmpeg.exe")) ||
-                              !File.Exists(Path.Combine(directory, "ffprobe.exe"));
-                bool needNode = !File.Exists(Path.Combine(directory, "node.exe"));
                 if (needYt)
                 {
                     progress("yt-dlp", 0);
@@ -430,32 +587,50 @@ namespace Brisa
                     Download(NodeBase + "win-x64/node.exe", node, 100L * 1024 * 1024, n => progress("Node.js", n));
                     Verify(node, "bae898add4643fcf890a83ad8ae56e20dce7e781cab161a53991ceba70c99ffb");
                 }
-                if (!needYt && !needFf && !needNode) return;
 
-                using (FileStream handle = AcquireToolsLock(directory, LockTimeoutMilliseconds))
+                using (FileStream exclusive = AcquireToolsLock(directory, LockTimeoutMilliseconds))
                 {
                     RecoverIn(directory);
                     var sources = new Dictionary<string, string>();
                     var versions = new Dictionary<string, string>();
-                    if (needYt && !File.Exists(Path.Combine(directory, "yt-dlp.exe")))
+                    string ytTarget = Path.Combine(directory, "yt-dlp.exe");
+                    string ffTarget = Path.Combine(directory, "ffmpeg.exe");
+                    string ffprobeTarget = Path.Combine(directory, "ffprobe.exe");
+                    string nodeTarget = Path.Combine(directory, "node.exe");
+
+                    if (!File.Exists(ytTarget) && File.Exists(yt))
                     {
-                        if (IsNewerVersion(ReadInstalledVersion(directory, "yt-dlp"), YtVersion))
-                            throw new IOException("Hay una versión más reciente de yt-dlp instalada; no se reemplaza.");
                         sources["yt-dlp.exe"] = yt;
                         versions["yt-dlp"] = YtVersion;
                     }
-                    if (needFf && (!File.Exists(Path.Combine(directory, "ffmpeg.exe")) ||
-                                  !File.Exists(Path.Combine(directory, "ffprobe.exe"))))
+
+                    bool ffmpegMissing = !File.Exists(ffTarget);
+                    bool ffprobeMissing = !File.Exists(ffprobeTarget);
+                    string ffmpegStage = Path.Combine(stage, "ffmpeg.exe");
+                    string ffprobeStage = Path.Combine(stage, "ffprobe.exe");
+                    if ((ffmpegMissing || ffprobeMissing) && File.Exists(ffmpegStage) && File.Exists(ffprobeStage))
                     {
-                        if (IsNewerVersion(ReadInstalledVersion(directory, "ffmpeg"), FfVersion))
-                            throw new IOException("Hay una versión más reciente de FFmpeg instalada; no se reemplaza.");
-                        sources["ffmpeg.exe"] = Path.Combine(stage, "ffmpeg.exe");
-                        sources["ffprobe.exe"] = Path.Combine(stage, "ffprobe.exe");
-                        versions["ffmpeg"] = FfVersion;
+                        // Repara solo los binarios ausentes y conserva los existentes.
+                        if (ffmpegMissing) sources["ffmpeg.exe"] = ffmpegStage;
+                        if (ffprobeMissing) sources["ffprobe.exe"] = ffprobeStage;
+                        string installedFf = ReadInstalledVersion(directory, "ffmpeg");
+                        if (String.IsNullOrEmpty(installedFf))
+                            installedFf = InspectToolVersion(ffmpegMissing ? ffprobeTarget : ffTarget, true);
+                        if (IsNewerVersion(installedFf, FfVersion))
+                        {
+                            if (!String.IsNullOrEmpty(installedFf)) versions["ffmpeg"] = installedFf;
+                        }
+                        else
+                        {
+                            versions["ffmpeg"] = FfVersion;
+                        }
                     }
-                    if (needNode && !File.Exists(Path.Combine(directory, "node.exe")))
+
+                    if (!File.Exists(nodeTarget) && File.Exists(node))
                         sources["node.exe"] = node;
+
                     if (sources.Count > 0) PublishSet(directory, sources, versions);
+                    else BackfillVersionsIn(directory);
                 }
             }
             finally

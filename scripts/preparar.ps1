@@ -9,8 +9,6 @@ $base = Join-Path $env:LOCALAPPDATA 'Brisa'
 $tools = Join-Path $base 'tools'
 $stage = Join-Path $base ('preparar-' + [Guid]::NewGuid().ToString('N'))
 $backupSuffix = '.brisa-old'
-$pending = "$tools.pending"
-$versionsPath = "$tools.versions"
 
 function Save-BrisaFile([string]$url, [string]$file) {
     & "$env:SystemRoot\System32\curl.exe" --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --connect-timeout 20 --max-time 900 --output (Join-Path $stage $file) $url
@@ -65,38 +63,49 @@ function Remove-BrisaStaleBackups([string]$directory) {
     }
 }
 
+function Clear-BrisaStaleBackups([string]$directory) {
+    # La limpieza es best-effort: no debe invalidar una publicacion ya confirmada.
+    try { Remove-BrisaStaleBackups $directory }
+    catch [System.IO.IOException] { }
+    catch [System.UnauthorizedAccessException] { }
+}
+
 function Restore-BrisaPending([string]$directory) {
     $journal = "$directory.pending"
+    $invalid = "Registro de publicacion pendiente no valido: $journal."
     if ([IO.Directory]::Exists($journal)) { throw "La ruta $journal es un directorio." }
     if (-not [IO.File]::Exists($journal)) {
-        Remove-BrisaStaleBackups $directory
+        Clear-BrisaStaleBackups $directory
         return
     }
     $lines = [IO.File]::ReadAllLines($journal)
-    if (($lines.Length -lt 2) -or ($lines[0].Trim() -ne '1')) {
-        throw "Registro de publicacion pendiente no valido: $journal."
-    }
+    if (($lines.Length -lt 2) -or ($lines[0].Trim() -ne '1')) { throw $invalid }
     $manifestExisted = $false
+    $manifestSeen = $false
     $entries = New-Object System.Collections.ArrayList
     for ($i = 1; $i -lt $lines.Length; $i++) {
         $line = $lines[$i].Trim()
         if ($line.Length -eq 0) { continue }
         if ($line.StartsWith('manifest ')) {
-            $manifestExisted = ($line.Substring(9).Trim() -eq '1')
+            $flag = $line.Substring(9).Trim()
+            if ($manifestSeen -or (($flag -ne '0') -and ($flag -ne '1'))) { throw $invalid }
+            $manifestExisted = ($flag -eq '1')
+            $manifestSeen = $true
         } elseif ($line.StartsWith('file ')) {
             $rest = $line.Substring(5)
             $split = $rest.IndexOf(' ')
-            if ($split -le 0) { throw "Registro de publicacion pendiente no valido: $journal." }
+            if ($split -le 0) { throw $invalid }
             $flag = $rest.Substring(0, $split)
             $name = $rest.Substring($split + 1)
             if ((($flag -ne '0') -and ($flag -ne '1')) -or ($name -ne [IO.Path]::GetFileName($name)) -or ($name -eq '.') -or ($name -eq '..')) {
-                throw "Registro de publicacion pendiente no valido: $journal."
+                throw $invalid
             }
             [void]$entries.Add([pscustomobject]@{ Name = $name; Existed = ($flag -eq '1') })
         } else {
-            throw "Registro de publicacion pendiente no valido: $journal."
+            throw $invalid
         }
     }
+    if (-not $manifestSeen) { throw $invalid }
     foreach ($entry in $entries) {
         $target = Join-Path $directory $entry.Name
         $backup = "$target$backupSuffix"
@@ -126,7 +135,7 @@ function Restore-BrisaPending([string]$directory) {
         [IO.File]::Delete($manifest)
     }
     [IO.File]::Delete($journal)
-    Remove-BrisaStaleBackups $directory
+    Clear-BrisaStaleBackups $directory
 }
 
 function Read-BrisaVersions([string]$directory) {
@@ -154,6 +163,114 @@ function Test-BrisaNewer([string]$candidate, [string]$current) {
     $b = ConvertTo-BrisaVersion $current
     if (($null -eq $a) -or ($null -eq $b)) { return $false }
     return ($a -gt $b)
+}
+
+function Get-BrisaToolVersion([string]$path, [string]$kind) {
+    # Inspecciona la version real de una instalacion anterior al manifiesto.
+    if (-not [IO.File]::Exists($path)) { return '' }
+    $process = $null
+    try {
+        $info = New-Object System.Diagnostics.ProcessStartInfo
+        $info.FileName = $path
+        if ($kind -eq 'ffmpeg') { $info.Arguments = '-version' } else { $info.Arguments = '--version' }
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $process = [System.Diagnostics.Process]::Start($info)
+        if ($null -eq $process) { return '' }
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(10000)) {
+            try { $process.Kill() } catch { }
+            return ''
+        }
+        $text = $stdout.Result
+        [void]$stderr.Wait(1000)
+        if ([string]::IsNullOrEmpty($text)) { return '' }
+        if ($kind -eq 'ffmpeg') {
+            $match = [regex]::Match($text, '(?:ffmpeg|ffprobe) version (\d+(?:\.\d+)+)')
+        } else {
+            $match = [regex]::Match($text, '(?m)^\s*(\d+(?:\.\d+)+)\s*$')
+        }
+        if (-not $match.Success) { return '' }
+        $value = $match.Groups[1].Value
+        if ($null -eq (ConvertTo-BrisaVersion $value)) { return '' }
+        return $value
+    } catch {
+        return ''
+    } finally {
+        if ($null -ne $process) { $process.Dispose() }
+    }
+}
+
+function Get-BrisaPublicationPlan([string]$directory, [hashtable]$installed, [string]$ytTag, [string]$ffVersion) {
+    # Decide por componente: restaura lo ausente, conserva lo mas reciente y
+    # permite actualizar un componente aunque el otro sea mas nuevo.
+    $ytDest = Join-Path $directory 'yt-dlp.exe'
+    $ffDest = Join-Path $directory 'ffmpeg.exe'
+    $ffprobeDest = Join-Path $directory 'ffprobe.exe'
+    $licenseDest = Join-Path $directory 'FFmpeg-LICENSE.txt'
+
+    # Si falta el manifiesto (instalacion antigua), inspeccionar la version real.
+    $installedYt = ''
+    if ($installed.ContainsKey('yt-dlp') -and -not [string]::IsNullOrWhiteSpace([string]$installed['yt-dlp'])) {
+        $installedYt = [string]$installed['yt-dlp']
+    } elseif ([IO.File]::Exists($ytDest)) {
+        $installedYt = Get-BrisaToolVersion $ytDest 'yt-dlp'
+    }
+    $installedFf = ''
+    if ($installed.ContainsKey('ffmpeg') -and -not [string]::IsNullOrWhiteSpace([string]$installed['ffmpeg'])) {
+        $installedFf = [string]$installed['ffmpeg']
+    } else {
+        $probe = ''
+        if ([IO.File]::Exists($ffDest)) { $probe = $ffDest } elseif ([IO.File]::Exists($ffprobeDest)) { $probe = $ffprobeDest }
+        if ($probe) { $installedFf = Get-BrisaToolVersion $probe 'ffmpeg' }
+    }
+
+    $files = @()
+    $updates = @{}
+    $skipped = @()
+    $hasFfmpeg = [IO.File]::Exists($ffDest)
+    $hasFfprobe = [IO.File]::Exists($ffprobeDest)
+    $hasLicense = [IO.File]::Exists($licenseDest)
+
+    # yt-dlp: se restaura si falta; se conserva si la instalada es mas reciente.
+    if (-not [IO.File]::Exists($ytDest)) {
+        $files += 'yt-dlp.exe'
+        $updates['yt-dlp'] = $ytTag
+    } elseif (Test-BrisaNewer $installedYt $ytTag) {
+        $skipped += 'yt-dlp'
+        if ((-not $installed.ContainsKey('yt-dlp')) -and $installedYt) { $updates['yt-dlp'] = $installedYt }
+    } else {
+        $files += 'yt-dlp.exe'
+        $updates['yt-dlp'] = $ytTag
+    }
+
+    # FFmpeg: decision independiente del componente y de cada binario.
+    if ((-not $hasFfmpeg) -and (-not $hasFfprobe)) {
+        $files += @('ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
+        $updates['ffmpeg'] = $ffVersion
+    } elseif ((-not $hasFfmpeg) -or (-not $hasFfprobe)) {
+        # Reparacion: restaurar solo lo que falta y conservar el binario existente.
+        if (-not $hasFfmpeg) { $files += 'ffmpeg.exe' }
+        if (-not $hasFfprobe) { $files += 'ffprobe.exe' }
+        if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
+        if (Test-BrisaNewer $installedFf $ffVersion) {
+            if ($installedFf) { $updates['ffmpeg'] = $installedFf }
+        } else {
+            $updates['ffmpeg'] = $ffVersion
+        }
+    } elseif (Test-BrisaNewer $installedFf $ffVersion) {
+        $skipped += 'ffmpeg'
+        if (-not $hasLicense) { $files += 'FFmpeg-LICENSE.txt' }
+        if ((-not $installed.ContainsKey('ffmpeg')) -and $installedFf) { $updates['ffmpeg'] = $installedFf }
+    } else {
+        $files += @('ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
+        $updates['ffmpeg'] = $ffVersion
+    }
+
+    return [pscustomobject]@{ Files = $files; Updates = $updates; Skipped = $skipped }
 }
 
 function Publish-BrisaSet([string]$directory, [string]$source, [string[]]$files, [hashtable]$updates) {
@@ -217,10 +334,20 @@ function Publish-BrisaSet([string]$directory, [string]$source, [string[]]$files,
         }
         throw
     }
-    Remove-BrisaStaleBackups $directory
+    Clear-BrisaStaleBackups $directory
 }
 
 try {
+    # Recuperar una publicacion interrumpida antes de descargar: si la descarga falla,
+    # las herramientas anteriores siguen disponibles.
+    $lock = Enter-BrisaLock $tools 600
+    try {
+        [void][IO.Directory]::CreateDirectory($tools)
+        Restore-BrisaPending $tools
+    } finally {
+        if ($lock) { $lock.Dispose() }
+    }
+
     [void][IO.Directory]::CreateDirectory($stage)
     # Resolver cada version una sola vez y descargar checksum y binario de URLs inmutables.
     $ytTag = Resolve-BrisaTag 'https://github.com/yt-dlp/yt-dlp/releases/latest' '^https://github\.com/yt-dlp/yt-dlp/releases/tag/([0-9A-Za-z._-]+)/?$'
@@ -259,8 +386,8 @@ try {
         $archive.Dispose()
     }
 
-    $files = @('yt-dlp.exe', 'ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
-    foreach ($name in $files) {
+    $required = @('yt-dlp.exe', 'ffmpeg.exe', 'ffprobe.exe', 'FFmpeg-LICENSE.txt')
+    foreach ($name in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $name) -PathType Leaf)) { throw "Falta $name." }
     }
 
@@ -268,20 +395,31 @@ try {
     try {
         [void][IO.Directory]::CreateDirectory($tools)
         Restore-BrisaPending $tools
-        foreach ($name in $files) {
+        foreach ($name in $required) {
             $dest = Join-Path $tools $name
             if ([IO.Directory]::Exists($dest)) {
                 throw "La ruta $dest es un directorio; no se puede instalar $name."
             }
         }
+
         $installed = Read-BrisaVersions $tools
-        $installedYt = if ($installed.ContainsKey('yt-dlp')) { [string]$installed['yt-dlp'] } else { '' }
-        $installedFf = if ($installed.ContainsKey('ffmpeg')) { [string]$installed['ffmpeg'] } else { '' }
-        if ((Test-BrisaNewer $installedYt $ytTag) -or (Test-BrisaNewer $installedFf $ffVersion)) {
-            Write-Host 'Las herramientas instaladas ya son mas recientes; no se reemplazan.'
-        } else {
-            Publish-BrisaSet $tools $stage $files @{ 'yt-dlp' = $ytTag; 'ffmpeg' = $ffVersion }
+        $plan = Get-BrisaPublicationPlan $tools $installed $ytTag $ffVersion
+        if (($plan.Files.Count -gt 0) -or ($plan.Updates.Count -gt 0)) {
+            Publish-BrisaSet $tools $stage $plan.Files $plan.Updates
+        }
+        foreach ($name in $required) {
+            $dest = Join-Path $tools $name
+            if ([IO.Directory]::Exists($dest) -or (-not [IO.File]::Exists($dest))) {
+                throw "No se pudo verificar $dest como archivo."
+            }
+        }
+        if ($plan.Skipped.Count -gt 0) {
+            Write-Host ("Se conservaron las versiones mas recientes de: " + ($plan.Skipped -join ', ') + '.')
+        }
+        if ($plan.Files.Count -gt 0) {
             Write-Host "Listo. Archivos verificados e instalados en $tools"
+        } elseif ($plan.Skipped.Count -gt 0) {
+            Write-Host 'Las herramientas instaladas ya son mas recientes; no se reemplazan.'
         }
     } finally {
         if ($lock) { $lock.Dispose() }

@@ -371,7 +371,13 @@ namespace Brisa
         private void Submit()
         {
             if (!toolsReady || preparing) return;
-            string missing = Downloader.MissingTools();
+            string missing;
+            try { missing = Downloader.MissingTools(); }
+            catch (Exception error)
+            {
+                Notice(L.T("No se pudieron preparar los componentes.") + " " + L.T(error.GetBaseException().Message));
+                return;
+            }
             if (missing != null) { Notice(missing); return; }
             var tokens = Tokens();
             var urls = tokens.Where(IsUrl).Distinct(StringComparer.Ordinal).ToArray();

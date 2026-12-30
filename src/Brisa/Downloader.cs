@@ -20,7 +20,17 @@ namespace Brisa
 
         public static string MissingTools()
         {
-            Bootstrap.RecoverTools();
+            string error;
+            using (FileStream hold = Bootstrap.OpenToolsRead(out error))
+            {
+                if (hold == null)
+                    return L.T("No se pudieron preparar los componentes.") + " " + error;
+                return MissingToolsInLock();
+            }
+        }
+
+        private static string MissingToolsInLock()
+        {
             foreach (string name in new[] { "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe" })
                 if (!File.Exists(Path.Combine(Tools, name)))
                     return L.T("Falta {0}.", name);
@@ -39,37 +49,43 @@ namespace Brisa
         {
             token.ThrowIfCancellationRequested();
             if (!ShouldInspect(url)) return null;
-            string missing = MissingTools();
-            if (missing != null) throw new InvalidOperationException(missing);
+            string lockError;
+            using (FileStream hold = Bootstrap.OpenToolsRead(out lockError))
+            {
+                if (hold == null)
+                    throw new InvalidOperationException(L.T("No se pudieron preparar los componentes.") + " " + lockError);
+                string missing = MissingToolsInLock();
+                if (missing != null) throw new InvalidOperationException(missing);
 
-            Uri source = Playlist.InspectionUrl(new Uri(url));
-            var args = BaseArguments();
-            args.AddRange(new[] { "--flat-playlist", "--yes-playlist", "--ignore-errors",
-                "--no-warnings", "--no-check-formats", "--ignore-no-formats-error",
-                "--simulate", "--dump-single-json" });
-            string scratch = Path.Combine(AppFolder, "tmp-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(scratch);
-            try
-            {
-                string json = null, error = null;
-                int code = Execute(BuildCommand(args, source), scratch, scratch, delegate(string text)
+                Uri source = Playlist.InspectionUrl(new Uri(url));
+                var args = BaseArguments();
+                args.AddRange(new[] { "--flat-playlist", "--yes-playlist", "--ignore-errors",
+                    "--no-warnings", "--no-check-formats", "--ignore-no-formats-error",
+                    "--simulate", "--dump-single-json" });
+                string scratch = Path.Combine(AppFolder, "tmp-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(scratch);
+                try
                 {
-                    if (text.StartsWith("{", StringComparison.Ordinal)) json = text;
-                    else if (text.StartsWith("ERROR:", StringComparison.Ordinal)) error = text.Substring(6).Trim();
-                }, token);
-                token.ThrowIfCancellationRequested();
-                // --ignore-errors puede proporcionar una lista útil aunque falle una entrada.
-                if (json == null)
-                    throw new DownloadFailure(error == null && code == 0
-                        ? L.T("No se pudo leer la lista. Comprueba que el enlace sea público.") : Explain(error, code), error);
-                return Playlist.Parse(json, token);
+                    string json = null, error = null;
+                    int code = Execute(BuildCommand(args, source), scratch, scratch, delegate(string text)
+                    {
+                        if (text.StartsWith("{", StringComparison.Ordinal)) json = text;
+                        else if (text.StartsWith("ERROR:", StringComparison.Ordinal)) error = text.Substring(6).Trim();
+                    }, token);
+                    token.ThrowIfCancellationRequested();
+                    // --ignore-errors puede proporcionar una lista útil aunque falle una entrada.
+                    if (json == null)
+                        throw new DownloadFailure(error == null && code == 0
+                            ? L.T("No se pudo leer la lista. Comprueba que el enlace sea público.") : Explain(error, code), error);
+                    return Playlist.Parse(json, token);
+                }
+                catch (Exception)
+                {
+                    token.ThrowIfCancellationRequested();
+                    throw;
+                }
+                finally { CleanStage(scratch, AppFolder); }
             }
-            catch (Exception)
-            {
-                token.ThrowIfCancellationRequested();
-                throw;
-            }
-            finally { CleanStage(scratch, AppFolder); }
         }
 
         public string Run(string url, string directory, bool audio, int quality,
@@ -78,58 +94,64 @@ namespace Brisa
             token.ThrowIfCancellationRequested();
             if (prefix != null && prefix.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 throw new ArgumentException(L.T("El prefijo del archivo contiene caracteres no válidos."));
-            string missing = MissingTools();
-            if (missing != null) throw new InvalidOperationException(missing);
-            Uri uri;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out uri) ||
-                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-                throw new ArgumentException(L.T("Usa un enlace que empiece por https:// o http://."));
-
-            // Cada descarga, incluidas sus pistas y conversiones, tiene una carpeta privada.
-            string folder = Path.GetFullPath(directory);
-            string id = Guid.NewGuid().ToString("N");
-            string stage = Path.Combine(folder, ".brisa-" + id);
-            string scratch = Path.Combine(AppFolder, "tmp-" + id);
-            int titleLength = Math.Min(120, 200 - stage.Length);
-            if (titleLength < 8) throw new IOException(L.T("Elige una carpeta con una ruta más corta."));
-            Directory.CreateDirectory(stage);
-            try
+            string lockError;
+            using (FileStream hold = Bootstrap.OpenToolsRead(out lockError))
             {
-                Directory.CreateDirectory(scratch);
-                string file = null, error = null;
-                var command = Command(uri, audio, quality, titleLength);
-                int code = Execute(command, stage, scratch, delegate(string text)
+                if (hold == null)
+                    throw new InvalidOperationException(L.T("No se pudieron preparar los componentes.") + " " + lockError);
+                string missing = MissingToolsInLock();
+                if (missing != null) throw new InvalidOperationException(missing);
+                Uri uri;
+                if (!Uri.TryCreate(url, UriKind.Absolute, out uri) ||
+                    (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+                    throw new ArgumentException(L.T("Usa un enlace que empiece por https:// o http://."));
+
+                // Cada descarga, incluidas sus pistas y conversiones, tiene una carpeta privada.
+                string folder = Path.GetFullPath(directory);
+                string id = Guid.NewGuid().ToString("N");
+                string stage = Path.Combine(folder, ".brisa-" + id);
+                string scratch = Path.Combine(AppFolder, "tmp-" + id);
+                int titleLength = Math.Min(120, 200 - stage.Length);
+                if (titleLength < 8) throw new IOException(L.T("Elige una carpeta con una ruta más corta."));
+                Directory.CreateDirectory(stage);
+                try
                 {
-                    if (text.StartsWith("FILE|", StringComparison.Ordinal))
-                        file = text.Substring(5);
-                    else if (text.StartsWith("ERROR:", StringComparison.Ordinal))
-                        error = text.Substring(6).Trim();
-                    else if (line != null && (text.StartsWith("TITLE|", StringComparison.Ordinal) ||
-                             text.StartsWith("PROG|", StringComparison.Ordinal) ||
-                             text.StartsWith("PROC|", StringComparison.Ordinal)))
-                        line(text);
-                }, token);
+                    Directory.CreateDirectory(scratch);
+                    string file = null, error = null;
+                    var command = Command(uri, audio, quality, titleLength);
+                    int code = Execute(command, stage, scratch, delegate(string text)
+                    {
+                        if (text.StartsWith("FILE|", StringComparison.Ordinal))
+                            file = text.Substring(5);
+                        else if (text.StartsWith("ERROR:", StringComparison.Ordinal))
+                            error = text.Substring(6).Trim();
+                        else if (line != null && (text.StartsWith("TITLE|", StringComparison.Ordinal) ||
+                                 text.StartsWith("PROG|", StringComparison.Ordinal) ||
+                                 text.StartsWith("PROC|", StringComparison.Ordinal)))
+                            line(text);
+                    }, token);
 
-                token.ThrowIfCancellationRequested();
-                if (code != 0) throw new DownloadFailure(Explain(error, code), error);
-                string extension = audio ? ".mp3" : ".mp4";
-                if (String.IsNullOrWhiteSpace(file) ||
-                    !String.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), stage, StringComparison.OrdinalIgnoreCase) ||
-                    !String.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase) ||
-                    !File.Exists(file))
-                    throw new IOException(L.T("yt-dlp no generó el archivo {0} esperado.", extension));
-                if (audio && trackIndex > 0) Mp3Track.WriteStaged(file, trackIndex, trackTotal, token);
-                return Publish(file, folder, prefix, token);
-            }
-            catch (Exception)
-            {
-                token.ThrowIfCancellationRequested();
-                throw;
-            }
-            finally
-            {
-                CleanStage(stage, folder);
-                CleanStage(scratch, AppFolder);
+                    token.ThrowIfCancellationRequested();
+                    if (code != 0) throw new DownloadFailure(Explain(error, code), error);
+                    string extension = audio ? ".mp3" : ".mp4";
+                    if (String.IsNullOrWhiteSpace(file) ||
+                        !String.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), stage, StringComparison.OrdinalIgnoreCase) ||
+                        !String.Equals(Path.GetExtension(file), extension, StringComparison.OrdinalIgnoreCase) ||
+                        !File.Exists(file))
+                        throw new IOException(L.T("yt-dlp no generó el archivo {0} esperado.", extension));
+                    if (audio && trackIndex > 0) Mp3Track.WriteStaged(file, trackIndex, trackTotal, token);
+                    return Publish(file, folder, prefix, token);
+                }
+                catch (Exception)
+                {
+                    token.ThrowIfCancellationRequested();
+                    throw;
+                }
+                finally
+                {
+                    CleanStage(stage, folder);
+                    CleanStage(scratch, AppFolder);
+                }
             }
         }
 
