@@ -20,6 +20,7 @@ namespace Brisa
 
         public static string MissingTools()
         {
+            Bootstrap.RecoverTools();
             foreach (string name in new[] { "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe" })
                 if (!File.Exists(Path.Combine(Tools, name)))
                     return L.T("Falta {0}.", name);
