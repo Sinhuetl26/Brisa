@@ -10,7 +10,7 @@ Pega enlaces individuales o playlists y sigue todo desde una cola visual, con lo
 
 **Portátil o instalación por usuario** · Sin permisos de administrador
 
-**Español** · [English](#english)
+[Español](#español) · [English](#english)
 
 [![CI](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml/badge.svg)](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml)
 [![Última versión](https://img.shields.io/github/v/release/Sinhuetl26/Brisa?label=versión&color=0f766e&logo=github)](https://github.com/Sinhuetl26/Brisa/releases/latest)
@@ -79,6 +79,47 @@ Brisa no requiere permisos de administrador.
 ### Licencia
 
 Brisa se apoya en [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/) y [Node.js](https://nodejs.org/). Las pruebas locales con clips sintéticos no cubren todas las plataformas. Descarga solo contenido que tengas permiso de guardar.
+
+MIT © 2026 Sinhue Buenrostro. Ver [LICENSE](LICENSE) · See [LICENSE](LICENSE).
+
+## English
+
+### Features
+
+- **Batches and playlists.** Paste individual links or playlists and review matches before downloading. Choose by source or by track, and adjust format, quality, folder, and the download limit from the queue.
+
+- **Persistent queue.** Filter by status without changing your selection. An interrupted track may restart when you resume; removing a row keeps its file.
+
+- **Up to 25 parallel downloads.** Set the global limit from 1 to 25. Balanced mode runs up to 10 at a time.
+
+- **Recovery and file checks.** Select a missing track to recover it. If Brisa cannot read the folder, restore access and check again. This check does not guarantee media integrity.
+
+- **Clear errors.** Row details separate local storage issues from network problems. Brisa limits temporary retries and, for an ambiguous HTTP 403, asks you to check your permissions before the single manual retry.
+
+- **Original order.** New playlist MP3s keep their position in the filename and track tag, including the total when known. Skipping tracks preserves gaps.
+
+- **Quick actions.** Use row buttons or the source menu. With a row focused, F2 shows details, Delete asks for confirmation before removal, and Ctrl+L focuses the link field.
+
+- **Themes and languages.** Light, Dark, and System themes. Available in Spanish, English, Simplified Chinese, German, French, and Portuguese.
+
+### Download and installation
+
+**[Download Brisa for Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)** · [All releases](https://github.com/Sinhuetl26/Brisa/releases) · [1.2.2 release notes](docs/releases/1.2.2.md)
+
+1. Download `Brisa.exe` and open it.
+2. Choose **portable mode** or add it to the **Start menu** for your account.
+3. Internet access is required on first launch to set up its components.
+
+No administrator access is required. If you already use portable mode, choose **Settings → Install for me**.
+
+### Requirements
+
+- Windows x64 with .NET Framework 4.8.
+- Internet access on first launch to set up yt-dlp, FFmpeg, and Node.js.
+
+Brisa does not require administrator permissions.
+
+### License
 
 Brisa builds on the same tools. Local tests with synthetic clips do not cover every platform. Only download content you have permission to save.
 
