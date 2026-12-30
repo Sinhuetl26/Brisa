@@ -13,11 +13,11 @@ Pega enlaces individuales o playlists y sigue todo desde una cola visual, con lo
 **Español** · [English](#english)
 
 [![CI](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml/badge.svg)](https://github.com/Sinhuetl26/Brisa/actions/workflows/ci.yml)
-[![Última versión](https://img.shields.io/github/v/release/Sinhuetl26/Brisa?label=versi%C3%B3n&color=0f766e&logo=github)](https://github.com/Sinhuetl26/Brisa/releases/latest)
+[![Última versión](https://img.shields.io/github/v/release/Sinhuetl26/Brisa?label=versión&color=0f766e&logo=github)](https://github.com/Sinhuetl26/Brisa/releases/latest)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-0f766e)](LICENSE)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0f766e?logo=windows&logoColor=white)](#requisitos)
 
-**[Descargar para Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)** · [Versiones](https://github.com/Sinhuetl26/Brisa/releases) · [Desarrollo](docs/desarrollo.md)
+**[Descargar para Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)** · [Versiones](https://github.com/Sinhuetl26/Brisa/releases) · [Licencia](LICENSE)
 
 </div>
 
@@ -57,7 +57,7 @@ Pega enlaces individuales o playlists y sigue todo desde una cola visual, con lo
 
 - **Acciones rápidas.** Usa los botones de cada fila o el menú del origen. Con una fila enfocada, F2 muestra los detalles, Supr pide confirmación antes de quitarla y Ctrl+L lleva a los enlaces.
 
-- **Temas e idiomas.** Temas Claro, Oscuro y Sistema. Interfaz en español, inglés, chino simplificado, alemán, francés y portugués.
+- **Temas e idiomas.** Temas Claro, Oscuro y Sistema. Disponible en español, inglés, chino simplificado, alemán, francés y portugués.
 
 ### Descarga e instalación
 
@@ -76,62 +76,7 @@ No requiere permisos de administrador. Si ya usas Brisa en modo portátil, elige
 
 Brisa no requiere permisos de administrador.
 
-### Desarrollo
-
-Las instrucciones para compilar y ejecutar las pruebas locales están en [Desarrollo local · Build and tests](docs/desarrollo.md). El proyecto usa Windows PowerShell 5.1, .NET Framework 4.8 y las herramientas locales de Brisa; no hace falta restaurar paquetes.
-
-```powershell
-.\scripts\compilar.ps1
-.\tests\test.ps1 -Batch
-```
-
-## English
-
-### Features
-
-- **Batches and playlists.** Paste individual links or playlists and review matches before downloading. Choose by source or by track, and adjust format, quality, folder, and the download limit from the queue.
-
-- **Persistent queue.** Filter by status without changing your selection. An interrupted track may restart when you resume; removing a row keeps its file.
-
-- **Up to 25 parallel downloads.** Set the global limit from 1 to 25. Balanced mode runs up to 10 at a time.
-
-- **Recovery and file checks.** Select a missing track to recover it. If Brisa cannot read the folder, restore access and check again. This check does not guarantee media integrity.
-
-- **Clear errors.** Row details separate local storage issues from network problems. Brisa limits temporary retries and, for an ambiguous HTTP 403, asks you to check your permissions before the single manual retry.
-
-- **Original order.** New playlist MP3s keep their position in the filename and track tag, including the total when known. Skipping tracks preserves gaps.
-
-- **Quick actions.** Use row buttons or the source menu. With a row focused, F2 shows details, Delete asks for confirmation before removal, and Ctrl+L focuses the link field.
-
-- **Themes and languages.** Light, Dark, and System themes. Available in Spanish, English, Simplified Chinese, German, French, and Portuguese.
-
-### Download and installation
-
-**[Download Brisa for Windows x64](https://github.com/Sinhuetl26/Brisa/releases/latest/download/Brisa.exe)** · [All releases](https://github.com/Sinhuetl26/Brisa/releases) · [1.2.2 release notes](docs/releases/1.2.2.md)
-
-1. Download `Brisa.exe` and open it.
-2. Choose **portable mode** or add it to the **Start menu** for your account.
-3. Internet access is required on first launch to set up its components.
-
-No administrator access is required. If you already use portable mode, choose **Settings → Install for me**.
-
-### Requirements
-
-- Windows x64 with .NET Framework 4.8.
-- Internet access on first launch to set up yt-dlp, FFmpeg, and Node.js.
-
-Brisa does not require administrator permissions.
-
-### Development
-
-Build and test instructions are in [Local development · Build and tests](docs/desarrollo.md). The project uses Windows PowerShell 5.1, .NET Framework 4.8, and Brisa's local tools; no package restore is needed.
-
-```powershell
-.\scripts\compilar.ps1
-.\tests\test.ps1 -Batch
-```
-
-## Créditos y licencia
+### Licencia
 
 Brisa se apoya en [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/) y [Node.js](https://nodejs.org/). Las pruebas locales con clips sintéticos no cubren todas las plataformas. Descarga solo contenido que tengas permiso de guardar.
 
