@@ -381,18 +381,24 @@ namespace Brisa
             return result;
         }
 
-        private static string ReadInstalledVersion(string directory, string key)
+        private static bool TryParseVersion(string text, out Version value)
         {
-            string value;
-            return ReadVersions(directory).TryGetValue(key, out value) ? value : null;
+            value = null;
+            return !String.IsNullOrEmpty(text) && Version.TryParse(text, out value);
         }
 
         private static bool IsNewerVersion(string candidate, string current)
         {
-            if (String.IsNullOrEmpty(candidate) || String.IsNullOrEmpty(current)) return false;
             Version a, b;
-            if (!Version.TryParse(candidate, out a) || !Version.TryParse(current, out b)) return false;
+            if (!TryParseVersion(candidate, out a) || !TryParseVersion(current, out b)) return false;
             return a.CompareTo(b) > 0;
+        }
+
+        private static bool IsSameVersion(string left, string right)
+        {
+            Version a, b;
+            if (!TryParseVersion(left, out a) || !TryParseVersion(right, out b)) return false;
+            return a.CompareTo(b) == 0;
         }
 
         private static string ParseToolVersion(string output, bool ffmpeg)
@@ -441,15 +447,25 @@ namespace Brisa
             bool changed = false;
             string ytTarget = Path.Combine(directory, "yt-dlp.exe");
             string ffTarget = Path.Combine(directory, "ffmpeg.exe");
-            if (!versions.ContainsKey("yt-dlp") && File.Exists(ytTarget))
+            string ffprobeTarget = Path.Combine(directory, "ffprobe.exe");
+            string recorded;
+            bool hasYtVersion = versions.TryGetValue("yt-dlp", out recorded) && !String.IsNullOrEmpty(recorded);
+            bool hasFfmpegVersion = versions.TryGetValue("ffmpeg", out recorded) && !String.IsNullOrEmpty(recorded);
+            if (!hasYtVersion && File.Exists(ytTarget))
             {
                 string detected = InspectToolVersion(ytTarget, false);
                 if (!String.IsNullOrEmpty(detected)) { versions["yt-dlp"] = detected; changed = true; }
             }
-            if (!versions.ContainsKey("ffmpeg") && File.Exists(ffTarget))
+            if (!hasFfmpegVersion && File.Exists(ffTarget) && File.Exists(ffprobeTarget))
             {
                 string detected = InspectToolVersion(ffTarget, true);
-                if (!String.IsNullOrEmpty(detected)) { versions["ffmpeg"] = detected; changed = true; }
+                string detectedProbe = InspectToolVersion(ffprobeTarget, true);
+                // Solo se registra una version comun cuando ambos binarios coinciden.
+                if (!String.IsNullOrEmpty(detected) && IsSameVersion(detected, detectedProbe))
+                {
+                    versions["ffmpeg"] = detected;
+                    changed = true;
+                }
             }
             if (!changed) return;
             string manifest = SiblingPath(directory, VersionsSuffix);
@@ -459,6 +475,45 @@ namespace Brisa
             var text = new StringBuilder();
             foreach (string key in keys) text.Append(key).Append('=').Append(versions[key]).Append('\n');
             WriteAtomic(manifest, text.ToString());
+        }
+
+        private static void PlanFfmpegRepair(string directory, string stage,
+            Dictionary<string, string> sources, Dictionary<string, string> versions)
+        {
+            string ffTarget = Path.Combine(directory, "ffmpeg.exe");
+            string ffprobeTarget = Path.Combine(directory, "ffprobe.exe");
+            string ffmpegStage = Path.Combine(stage, "ffmpeg.exe");
+            string ffprobeStage = Path.Combine(stage, "ffprobe.exe");
+            if (!File.Exists(ffmpegStage) || !File.Exists(ffprobeStage)) return;
+            bool ffmpegMissing = !File.Exists(ffTarget);
+            bool ffprobeMissing = !File.Exists(ffprobeTarget);
+            if (!ffmpegMissing && !ffprobeMissing) return;
+            if (ffmpegMissing && ffprobeMissing)
+            {
+                sources["ffmpeg.exe"] = ffmpegStage;
+                sources["ffprobe.exe"] = ffprobeStage;
+                versions["ffmpeg"] = FfVersion;
+                return;
+            }
+            string existing = ffmpegMissing ? ffprobeTarget : ffTarget;
+            string missingName = ffmpegMissing ? "ffmpeg.exe" : "ffprobe.exe";
+            string detected = InspectToolVersion(existing, true);
+            if (String.IsNullOrEmpty(detected))
+                throw new IOException("No se pudo determinar la versión de FFmpeg instalada; no se reemplazaron los archivos. Vuelve a ejecutar preparar.ps1 o elimina el binario incompleto.");
+            if (IsNewerVersion(detected, FfVersion))
+                throw new IOException("La versión instalada de FFmpeg (" + detected + ") es más reciente que la disponible (" + FfVersion + ") y falta " + missingName + "; no se reemplazaron los archivos.");
+            // Si el binario existente coincide con la versión disponible, se conserva
+            // y solo se restaura el compañero. Si es anterior, se publica el par completo.
+            if (IsSameVersion(detected, FfVersion))
+            {
+                sources[missingName] = ffmpegMissing ? ffmpegStage : ffprobeStage;
+            }
+            else
+            {
+                sources["ffmpeg.exe"] = ffmpegStage;
+                sources["ffprobe.exe"] = ffprobeStage;
+            }
+            versions["ffmpeg"] = FfVersion;
         }
 
         private static void PublishSet(string directory, Dictionary<string, string> sources,
@@ -594,8 +649,6 @@ namespace Brisa
                     var sources = new Dictionary<string, string>();
                     var versions = new Dictionary<string, string>();
                     string ytTarget = Path.Combine(directory, "yt-dlp.exe");
-                    string ffTarget = Path.Combine(directory, "ffmpeg.exe");
-                    string ffprobeTarget = Path.Combine(directory, "ffprobe.exe");
                     string nodeTarget = Path.Combine(directory, "node.exe");
 
                     if (!File.Exists(ytTarget) && File.Exists(yt))
@@ -604,27 +657,7 @@ namespace Brisa
                         versions["yt-dlp"] = YtVersion;
                     }
 
-                    bool ffmpegMissing = !File.Exists(ffTarget);
-                    bool ffprobeMissing = !File.Exists(ffprobeTarget);
-                    string ffmpegStage = Path.Combine(stage, "ffmpeg.exe");
-                    string ffprobeStage = Path.Combine(stage, "ffprobe.exe");
-                    if ((ffmpegMissing || ffprobeMissing) && File.Exists(ffmpegStage) && File.Exists(ffprobeStage))
-                    {
-                        // Repara solo los binarios ausentes y conserva los existentes.
-                        if (ffmpegMissing) sources["ffmpeg.exe"] = ffmpegStage;
-                        if (ffprobeMissing) sources["ffprobe.exe"] = ffprobeStage;
-                        string installedFf = ReadInstalledVersion(directory, "ffmpeg");
-                        if (String.IsNullOrEmpty(installedFf))
-                            installedFf = InspectToolVersion(ffmpegMissing ? ffprobeTarget : ffTarget, true);
-                        if (IsNewerVersion(installedFf, FfVersion))
-                        {
-                            if (!String.IsNullOrEmpty(installedFf)) versions["ffmpeg"] = installedFf;
-                        }
-                        else
-                        {
-                            versions["ffmpeg"] = FfVersion;
-                        }
-                    }
+                    PlanFfmpegRepair(directory, stage, sources, versions);
 
                     if (!File.Exists(nodeTarget) && File.Exists(node))
                         sources["node.exe"] = node;
